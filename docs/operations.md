@@ -26,3 +26,21 @@ Restore into a throwaway database (see README) — never overwrite production to
 
 Local backups only protect against accidental deletion, not disk failure.
 Copy the daily folder to an external drive every Friday.
+
+
+## Health endpoint
+
+`GET /health/` returns JSON describing the current state of the application.
+
+### Response format
+
+Healthy — HTTP 200:
+```json
+{
+  "status": "ok",
+  "db": "ok",
+  "db_response_ms": 3,
+  "version": "1.0.0",
+  "uptime_seconds": 86400,
+  "server_time": "2026-11-14T11:50:00+0100"
+}

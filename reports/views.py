@@ -129,3 +129,78 @@ def quiz_results_csv(request, pk):
             a.finished_at or "",
         ])
     return resp
+
+
+# ---- Health endpoint (item 4) ----
+
+import time
+import os
+from django.http import JsonResponse, HttpRequest
+from django.db import connection
+from django.db.utils import OperationalError, DatabaseError
+from django.conf import settings as _settings
+
+
+_APP_START = time.time()
+_APP_VERSION = "1.0.0"
+
+
+def health(request: HttpRequest) -> JsonResponse:
+    """
+    Lightweight JSON health check for uptime monitoring.
+
+    - GET /health/                → OK if DB responds quickly
+    - GET /health/?token=<token>  → required if HEALTH_TOKEN is set
+    - HEAD/GET both work
+
+    Returns 200 with {"status": "ok"} or {"status": "degraded"}, 
+    or 503 with {"status": "error"} when the DB is unreachable.
+    """
+    # Optional token gate (set HEALTH_TOKEN in .env to require it)
+    required_token = os.environ.get("HEALTH_TOKEN", "").strip()
+    if required_token:
+        provided = (
+            request.GET.get("token", "")
+            or request.META.get("HTTP_AUTHORIZATION", "").replace("Bearer ", "", 1)
+        )
+        if provided != required_token:
+            return JsonResponse(
+                {"status": "forbidden", "detail": "invalid or missing token"},
+                status=403,
+            )
+
+    payload = {
+        "status": "ok",
+        "db": "ok",
+        "db_response_ms": None,
+        "version": _APP_VERSION,
+        "uptime_seconds": int(time.time() - _APP_START),
+        "server_time": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+    }
+
+    try:
+        t0 = time.monotonic()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+        elapsed_ms = int((time.monotonic() - t0) * 1000)
+        payload["db_response_ms"] = elapsed_ms
+
+        if elapsed_ms > 1000:
+            payload["status"] = "degraded"
+            payload["db"] = "slow"
+
+        return JsonResponse(payload, status=200)
+
+    except (OperationalError, DatabaseError) as e:
+        payload["status"] = "error"
+        payload["db"] = "error"
+        payload["error"] = f"{type(e).__name__}: {str(e)[:200]}"
+        return JsonResponse(payload, status=503)
+
+    except Exception as e:
+        # Any other exception — don't leak a traceback, but report a generic error
+        payload["status"] = "error"
+        payload["db"] = "error"
+        payload["error"] = f"{type(e).__name__}: {str(e)[:200]}"
+        return JsonResponse(payload, status=503)
