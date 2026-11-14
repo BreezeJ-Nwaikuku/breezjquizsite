@@ -26,4 +26,6 @@ urlpatterns = [
         name="password_change_done",
     ),
     path("whoami/", views.whoami, name="whoami"),
+
+    path("import-csv/", views.import_users_csv, name="import_users_csv"),
 ]

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Bulk import students{% endblock %}
+{% block content %}
+<h1>Bulk import students</h1>
+<p class="muted">
+  Upload a CSV with columns <code>reg_number, first_name, last_name</code>. First row is the header.
+  Download a sample:
+  <a href="data:text/csv;charset=utf-8,reg_number%2Cfirst_name%2Clast_name%0AREG_001%2CAlice%2COkafor%0AREG_002%2CBob%2CAdamu"
+     download="sample-students.csv">sample-students.csv</a>.
+</p>
+
+<form method="post" enctype="multipart/form-data" class="card" style="max-width:600px;">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button class="btn primary" type="submit">Upload</button>
+</form>
+
+{% if rows %}
+  <section class="card" style="margin-top:2rem;">
+    <h2>Preview</h2>
+    <p>
+      <span class="tag ok">{{ ready_count }} ready</span>
+      <span class="tag bad">{{ invalid_count }} invalid</span>
+      <span class="tag">{{ skipped_count }} skipped (duplicate)</span>
+    </p>
+
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Line</th><th>Reg number</th><th>Name</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+          <tr>
+            <td>{{ r.line }}</td>
+            <td><code>{{ r.reg_number }}</code></td>
+            <td>{{ r.first_name }} {{ r.last_name }}</td>
+            <td>
+              {% if r.status == "ok" %}
+                <span class="tag ok">✓ Will create</span>
+              {% elif r.status == "skipped" %}
+                <span class="tag">⊘ Skipped</span> <small>{{ r.reason }}</small>
+              {% else %}
+                <span class="tag bad">✗ Invalid</span> <small>{{ r.reason }}</small>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if preview %}
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="hidden" name="csv_file" value="">
+        <input type="hidden" name="dry_run" value="">
+        <p class="muted">
+          This is a preview. Nothing has been created. To import, upload the same CSV again with
+          <strong>Preview only</strong> unchecked.
+        </p>
+      </form>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}

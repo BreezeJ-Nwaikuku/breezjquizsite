@@ -56,3 +56,18 @@ class AdminStudentCreateForm(forms.ModelForm):
         if commit:
             user.save()
         return user
+    
+
+
+class CsvUploadForm(forms.Form):
+    """Admin-only: upload a CSV to create students in bulk."""
+    csv_file = forms.FileField(
+        label="CSV file",
+        help_text="Columns: reg_number, first_name, last_name. First row is header.",
+        widget=forms.FileInput(attrs={"accept": ".csv,text/csv"}),
+    )
+    dry_run = forms.BooleanField(
+        label="Preview only (don't create anything)",
+        required=False, initial=True,
+        help_text="Uncheck to actually import. Highly recommended to preview first.",
+    )
