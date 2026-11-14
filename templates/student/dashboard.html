@@ -35,7 +35,7 @@
       {% endfor %}
     </ul>
   {% else %}
-    <p class="empty">No quizzes are available right now. Check back when your teacher publishes one.</p>
+    {% include "includes/empty_state.html" with icon="quiz" title="No quizzes yet" message="When your teacher publishes a quiz, it will appear here. Check back soon." %}
   {% endif %}
 </section>
 
@@ -60,7 +60,7 @@
       </tbody>
     </table>
   {% else %}
-    <p class="empty">You haven't completed any quizzes yet.</p>
+    {% include "includes/empty_state.html" with icon="attempt" title="No attempts yet" message="Complete a quiz and your results will appear here." %}
   {% endif %}
 </section>
 {% endblock %}

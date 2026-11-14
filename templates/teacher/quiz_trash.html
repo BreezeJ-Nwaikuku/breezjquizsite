@@ -34,7 +34,7 @@
     </tbody>
   </table>
 {% else %}
-  <p class="empty">Trash is empty.</p>
+  {% include "includes/empty_state.html" with icon="trash" title="Trash is empty" message="Deleted quizzes will appear here for 30 days before they're permanently removed." %}
 {% endif %}
 
 <p style="margin-top:2rem;"><a href="{% url 'quizzes:list' %}">← Back to quizzes</a></p>

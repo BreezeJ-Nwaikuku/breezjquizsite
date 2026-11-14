@@ -2013,3 +2013,51 @@ h1, h2, h3 { line-height: 1.2; }
 @media (prefers-reduced-motion: reduce) {
   .confirm-modal__inner { animation: none; }
 }
+
+
+/* ---- Empty states ---- */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 3rem 1.5rem;
+  max-width: 520px;
+  margin: 2rem auto;
+}
+
+.empty-state__icon {
+  color: var(--color-muted);
+  opacity: 0.55;
+  margin-bottom: 1rem;
+  animation: empty-fade-in 0.4s ease-out;
+}
+
+.empty-state__title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0 0 0.5rem;
+  letter-spacing: -0.01em;
+}
+
+.empty-state__message {
+  color: var(--color-muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  margin: 0 0 1.5rem;
+  max-width: 400px;
+}
+
+.empty-state__cta {
+  margin-top: 0.25rem;
+}
+
+@keyframes empty-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 0.55; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty-state__icon { animation: none; }
+}

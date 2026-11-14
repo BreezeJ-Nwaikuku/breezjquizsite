@@ -35,7 +35,8 @@
       </tbody>
     </table>
   {% else %}
-    <p class="empty">No quizzes yet.</p>
+    {% url 'quizzes:create' as create_url %}
+{% include "includes/empty_state.html" with icon="quiz" title="No quizzes yet" message="Create your first quiz to start assigning it to your students." cta_label="Create a quiz" cta_url=create_url %}
   {% endif %}
 </section>
 
@@ -59,6 +60,7 @@
         {% endfor %}
       </tbody>
     </table>
-  {% else %}<p class="empty">No attempts yet.</p>{% endif %}
+  {% include "includes/empty_state.html" with icon="attempt" title="No attempts yet" message="When your students take quizzes, their scores will show up here." %}
+  {% endif %}
 </section>
 {% endblock %}

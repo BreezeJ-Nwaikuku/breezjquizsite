@@ -20,7 +20,12 @@
         </td>
       </tr>
     {% empty %}
-      <tr><td colspan="4" class="empty">No quizzes yet.</td></tr>
+      <tr>
+  <td colspan="4" style="padding: 0;">
+    {% url 'quizzes:create' as create_url %}
+    {% include "includes/empty_state.html" with icon="quiz" title="No quizzes yet" message="Create your first quiz to get started." cta_label="Create a quiz" cta_url=create_url %}
+  </td>
+</tr>
     {% endfor %}
   </tbody>
 </table>
