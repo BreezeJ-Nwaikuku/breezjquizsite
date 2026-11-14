@@ -30,6 +30,9 @@ def waiting_room(request, quiz_id):
     return render(request, "quizzes/waiting_room.html", {"quiz": quiz})
 
 
+from .ratelimit import rate_limit
+
+@rate_limit("waiting_status", max_requests=60, window_seconds=60, retry_after=60)
 @login_required
 def waiting_room_status(request, quiz_id):
     quiz = get_object_or_404(Quiz, id=quiz_id)

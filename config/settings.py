@@ -25,10 +25,17 @@ if "test" in sys.argv:
     DEBUG = True   # tests must never use manifest static storage
 
 ALLOWED_HOSTS = [
-    h.strip() 
-    for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") 
+    h.strip()
+    for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
     if h.strip()
 ]
+
+# Allow Django's test client hostname. Only matters during test runs
+# (production never sends requests to `testserver`), but Django enforces
+# ALLOWED_HOSTS in tests too, so we add it unconditionally.
+if "testserver" not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append("testserver")
+    
 if not ALLOWED_HOSTS and not DEBUG:
     raise ValueError("DJANGO_ALLOWED_HOSTS must be set in production!")
 
