@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{% if question %}Edit{% else %}Add{% endif %} question — {{ quiz.title }}{% endblock %}
+{% block content %}
+<h1>{% if question %}Edit{% else %}Add{% endif %} question — {{ quiz.title }}</h1>
+
+{% if form.errors or formset.errors or formset.non_form_errors %}
+  <div class="msg error" role="alert">
+    <strong>Could not save — fix the errors below.</strong>
+    <ul>
+      {% for field, errs in form.errors.items %}
+        {% for e in errs %}<li><strong>{{ field }}:</strong> {{ e }}</li>{% endfor %}
+      {% endfor %}
+      {% for form_errors in formset.errors %}
+        {% for field, errs in form_errors.items %}
+          {% for e in errs %}<li><strong>choice {{ field }}:</strong> {{ e }}</li>{% endfor %}
+        {% endfor %}
+      {% endfor %}
+      {% for e in formset.non_form_errors %}<li>{{ e }}</li>{% endfor %}
+    </ul>
+  </div>
+{% endif %}
+
+<form method="post" novalidate>
+  {% csrf_token %}
+  {{ formset.management_form }}
+
+  <fieldset class="card">
+    <legend>Question</legend>
+    <p>
+      <label for="{{ form.text.id_for_label }}">Text</label>
+      {{ form.text }}{{ form.text.errors }}
+    </p>
+    <p>
+      <label for="{{ form.points.id_for_label }}">Points</label>
+      {{ form.points }}{{ form.points.errors }}
+    </p>
+    <p>
+      <label for="{{ form.order.id_for_label }}">Order</label>
+      {{ form.order }}{{ form.order.errors }}
+    </p>
+    <p>
+      <label for="{{ form.explanation.id_for_label }}">Explanation</label>
+      {{ form.explanation }}{{ form.explanation.errors }}
+    </p>
+  </fieldset>
+
+  <fieldset class="card">
+    <legend>Choices <span class="muted">(exactly one correct; leave blank to skip)</span></legend>
+    {% for f in formset %}
+      <div class="choice-row">
+        {{ f.id }}
+        <p>
+          <label>Choice text</label>
+          {{ f.text }}{{ f.text.errors }}
+        </p>
+        <p>
+          <label>{{ f.is_correct }} Correct</label>{{ f.is_correct.errors }}
+        </p>
+        <p>
+          <label>Order</label>
+          {{ f.order }}{{ f.order.errors }}
+        </p>
+        {% if formset.can_delete %}
+          <p><label>{{ f.DELETE }} Delete</label></p>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </fieldset>
+
+  <div class="row">
+    <button class="btn primary" type="submit">Save</button>
+    <a class="btn" href="{% url 'quizzes:edit' quiz.pk %}">Back</a>
+  </div>
+</form>
+{% endblock %}

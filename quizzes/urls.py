@@ -1,0 +1,20 @@
+from django.urls import path
+
+from . import views
+
+app_name = "quizzes"
+
+urlpatterns = [
+    path("", views.quiz_list, name="list"),
+    path("new/", views.quiz_create, name="create"),
+    path("<uuid:pk>/edit/", views.quiz_edit, name="edit"),
+    path("<uuid:pk>/publish/", views.quiz_publish, name="publish"),
+    path("<uuid:pk>/unpublish/", views.quiz_unpublish, name="unpublish"),
+    path("<uuid:pk>/archive/", views.quiz_archive, name="archive"),
+    path("<uuid:pk>/assign/", views.quiz_assign, name="assign"),
+    path("<uuid:pk>/start/", views.start_quiz, name="start"),
+    path("<uuid:pk>/waiting-room-admin/", views.waiting_room_admin, name="waiting_room_admin"),
+    path("<uuid:quiz_pk>/questions/new/", views.question_create, name="question_create"),
+    path("<uuid:quiz_pk>/questions/<int:question_pk>/edit/", views.question_edit, name="question_edit"),
+    path("<uuid:pk>/assign/<uuid:assignment_pk>/delete/", views.quiz_unassign, name="unassign"),
+]

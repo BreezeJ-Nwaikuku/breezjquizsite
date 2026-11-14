@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Waiting room — {{ quiz.title }}{% endblock %}
+{% block content %}
+<h1>{{ quiz.title }}</h1>
+<p class="banner" id="waiting-banner">
+  You are in the waiting room. The quiz will start when your teacher presses Start.
+</p>
+
+<p class="muted">You are signed in as <strong>{{ user.reg_number }}</strong>.</p>
+
+<h2>Students waiting (<span id="waiting-count">…</span>)</h2>
+<ul id="waiting-list" class="reg-grid" aria-live="polite"></ul>
+<p class="empty" id="waiting-empty" hidden>Nobody else is here yet.</p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.WAITING_ROOM = {
+    statusUrl: "{% url 'attempts:waiting_room_status' quiz.id %}",
+    leaveUrl:  "{% url 'attempts:waiting_room_leave' quiz.id %}",
+    csrf: "{{ csrf_token }}"
+  };
+</script>
+<script src="{% static 'js/waiting_room.js' %}" defer></script>
+{% endblock %}

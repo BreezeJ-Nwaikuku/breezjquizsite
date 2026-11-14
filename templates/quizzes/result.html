@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Result — {{ attempt.quiz.title }}{% endblock %}
+
+{% block content %}
+
+{# --- Score calculation at the top so we don't repeat logic in the template --- #}
+{% if attempt.max_score and attempt.score is not None %}
+  {% widthratio attempt.score attempt.max_score 100 as pct %}
+{% else %}
+  {% with pct=0 %}{% endwith %}
+{% endif %}
+
+<section class="result-hero" aria-labelledby="result-title">
+  <div class="result-hero__bg" aria-hidden="true"></div>
+  <div class="result-hero__content">
+    <p class="result-eyebrow">{{ attempt.quiz.title }}</p>
+    <h1 id="result-title" class="result-title">
+      {% if attempt.score is not None and attempt.max_score %}
+        {% if attempt.score == attempt.max_score %}
+          Outstanding 🎉
+        {% elif pct >= 50 %}
+          Well done ✨
+        {% else %}
+          Keep practising 💪
+        {% endif %}
+      {% else %}
+        Quiz in progress
+      {% endif %}
+    </h1>
+    <p class="result-subtitle">
+      {{ attempt.student.reg_number|default:attempt.student.username }}
+      {% if attempt.finished_at %} · {{ attempt.finished_at|date:"j M Y, H:i" }}{% endif %}
+    </p>
+
+    <div class="score-ring"
+         data-pct="{{ pct|default:0 }}"
+         role="img"
+         aria-label="Score {{ attempt.score|default:0 }} out of {{ attempt.max_score|default:0 }}, {{ pct|default:0 }} percent">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+        <circle class="ring-fg" cx="60" cy="60" r="52"></circle>
+      </svg>
+      <div class="score-ring__center">
+        <span class="score-ring__pct" data-target="{{ pct|default:0 }}">0%</span>
+        <span class="score-ring__raw">
+          {{ attempt.score|default:0 }} / {{ attempt.max_score|default:0 }}
+        </span>
+      </div>
+    </div>
+
+    <div class="result-meta">
+      <div class="result-meta__item">
+        <span class="label">Status</span>
+        <span class="value">{{ attempt.get_status_display }}</span>
+      </div>
+      <div class="result-meta__item">
+        <span class="label">Points</span>
+        <span class="value">{{ attempt.score|default:0 }} pts</span>
+      </div>
+      <div class="result-meta__item">
+        <span class="label">Passing mark</span>
+        <span class="value">{{ attempt.quiz.passing_score_percent }}%</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% if can_reveal and details %}
+  <section class="review-section">
+    <div class="review-header">
+      <h2>Answer review</h2>
+      <p class="muted">
+        {% with correct=details|length %}
+          {{ details|length }} question{{ details|length|pluralize }}
+        {% endwith %}
+      </p>
+    </div>
+
+    <ol class="review-grid">
+      {% for d in details %}
+        <li class="review-card
+          {% if not d.chosen %}review-card--unanswered
+          {% elif d.aq.is_correct %}review-card--correct
+          {% else %}review-card--wrong{% endif %}"
+          style="--delay: {{ forloop.counter0 }};">
+
+          <div class="review-card__head">
+            <span class="review-card__num">Q{{ forloop.counter }}</span>
+            {% if not d.chosen %}
+              <span class="pill pill--muted">Not answered</span>
+            {% elif d.aq.is_correct %}
+              <span class="pill pill--ok">Correct</span>
+            {% else %}
+              <span class="pill pill--bad">Incorrect</span>
+            {% endif %}
+            <span class="review-card__pts">
+              {{ d.aq.points_awarded|default:0 }} / {{ d.aq.question.points }} pts
+            </span>
+          </div>
+
+          <h3 class="review-card__q">{{ d.aq.question.text }}</h3>
+
+          <dl class="review-card__answers">
+            <div class="answer-row {% if not d.chosen %}answer-row--empty{% endif %}">
+              <dt>Your answer</dt>
+              <dd>
+                {% if d.chosen %}
+                  {{ d.chosen.text }}
+                {% else %}
+                  <em>Not answered</em>
+                {% endif %}
+              </dd>
+            </div>
+            {% if d.correct %}
+              <div class="answer-row answer-row--correct">
+                <dt>Correct answer</dt>
+                <dd>{{ d.correct.text }}</dd>
+              </div>
+            {% endif %}
+          </dl>
+
+          {% if d.aq.question.explanation %}
+            <div class="review-card__note">
+              <strong>Why:</strong> {{ d.aq.question.explanation }}
+            </div>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+{% elif not can_reveal %}
+  <section class="card" style="text-align:center; padding: 2.5rem;">
+    <p class="muted" style="font-size: 1.05rem;">
+      🕒 Detailed feedback will be released by your teacher soon.
+    </p>
+  </section>
+{% endif %}
+
+<div class="result-actions">
+  <a class="btn primary" href="{% url 'reports:dashboard' %}">← Back to dashboard</a>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  // ---- Animated score ring ----
+  const ring = document.querySelector('.score-ring');
+  if (!ring) return;
+
+  const pct = Math.max(0, Math.min(100, parseInt(ring.dataset.pct, 10) || 0));
+  const fg = ring.querySelector('.ring-fg');
+  const pctLabel = ring.querySelector('.score-ring__pct');
+
+  // Circle circumference: 2πr = 2 * π * 52 ≈ 326.73
+  const C = 2 * Math.PI * 52;
+  fg.style.strokeDasharray = C;
+  fg.style.strokeDashoffset = C;
+
+  // Color the ring based on score
+  let color;
+  if (pct >= 80) color = 'var(--ring-excellent)';
+  else if (pct >= 50) color = 'var(--ring-good)';
+  else if (pct >= 25) color = 'var(--ring-fair)';
+  else color = 'var(--ring-poor)';
+  fg.style.stroke = color;
+
+  // Animate ring + counter after a short tick
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      fg.style.transition = 'stroke-dashoffset 1.4s cubic-bezier(0.22, 1, 0.36, 1)';
+      fg.style.strokeDashoffset = C * (1 - pct / 100);
+    }, 100);
+
+    // Count-up number
+    const target = parseInt(pctLabel.dataset.target, 10) || 0;
+    const duration = 1400;
+    const start = performance.now();
+    function frame(now) {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3); // ease-out cubic
+      pctLabel.textContent = Math.round(target * eased) + '%';
+      if (t < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  });
+
+  // ---- Staggered reveal of review cards ----
+  document.querySelectorAll('.review-card').forEach((card, i) => {
+    card.style.animationDelay = (0.15 + i * 0.08) + 's';
+  });
+})();
+</script>
+{% endblock %}

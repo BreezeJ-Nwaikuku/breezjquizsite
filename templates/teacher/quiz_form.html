@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{% if quiz %}Edit — {{ quiz.title }}{% else %}New quiz{% endif %}{% endblock %}
+
+{% block content %}
+
+
+<header class="qe-header">
+  <div class="qe-header__title">
+    <p class="qe-eyebrow">{% if quiz %}Editing quiz{% else %}New quiz{% endif %}</p>
+    <h1 class="qe-title">
+      {% if quiz %}{{ quiz.title }}{% else %}Create a quiz{% endif %}
+    </h1>
+
+    {% if quiz %}
+      <div class="qe-status-wrap">
+        <span class="qe-pill
+          {% if quiz.status == 'published' %}qe-pill--ok
+          {% elif quiz.status == 'archived' %}qe-pill--muted
+          {% else %}qe-pill--draft{% endif %}">
+          <span class="qe-dot"></span>
+          {{ quiz.get_status_display }}
+        </span>
+
+        {% if quiz.quiz_started_at %}
+          <span class="qe-meta-chip">Started {{ quiz.quiz_started_at|date:"H:i" }}</span>
+        {% endif %}
+        <span class="qe-meta-chip">{{ questions|length }} question{{ questions|length|pluralize }}</span>
+        <span class="qe-meta-chip">{{ quiz.attempt_limit }} attempt{{ quiz.attempt_limit|pluralize }}</span>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if quiz %}
+    <div class="qe-header__actions">
+      <a class="btn" href="{% url 'quizzes:question_create' quiz.id %}">
+        <span class="icon">＋</span> Add question
+      </a>
+      <a class="btn" href="{% url 'quizzes:assign' quiz.id %}">Assign</a>
+      <a class="btn" href="{% url 'quizzes:waiting_room_admin' quiz.id %}">
+        <span class="icon">▶</span> Waiting room
+      </a>
+      <a class="btn" href="{% url 'reports:quiz_results' quiz.id %}">Results</a>
+    </div>
+  {% endif %}
+</header>
+
+
+{% if quiz %}
+  <div class="qe-toolbar">
+    <form method="post" action="{% url 'quizzes:publish' quiz.id %}" class="qe-toolbar__form">
+      {% csrf_token %}
+      <button class="btn primary" type="submit"
+        {% if quiz.status == 'published' %}disabled{% endif %}>
+        <span class="icon">✓</span> Publish
+      </button>
+    </form>
+    <form method="post" action="{% url 'quizzes:unpublish' quiz.id %}" class="qe-toolbar__form">
+      {% csrf_token %}
+      <button class="btn" type="submit"
+        {% if quiz.status != 'published' %}disabled{% endif %}>
+        Unpublish
+      </button>
+    </form>
+    <form method="post" action="{% url 'quizzes:archive' quiz.id %}" class="qe-toolbar__form">
+      {% csrf_token %}
+      <button class="btn" type="submit"
+        {% if quiz.status == 'archived' %}disabled{% endif %}>
+        Archive
+      </button>
+    </form>
+  </div>
+{% endif %}
+
+
+<div class="qe-layout">
+  <section class="qe-card qe-card--form">
+    <h2 class="qe-card__title">
+      {% if quiz %}Quiz settings{% else %}Quiz details{% endif %}
+    </h2>
+    <p class="qe-card__hint">All fields are required unless marked optional.</p>
+
+    <form method="post" novalidate class="qe-form">
+      {% csrf_token %}
+
+      {% if form.non_field_errors %}
+        <div class="qe-alert qe-alert--error">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      {% for field in form %}
+        <div class="qe-field {% if field.errors %}qe-field--error{% endif %}">
+          <label for="{{ field.id_for_label }}" class="qe-label">
+            {{ field.label }}
+            {% if field.field.required %}<span class="qe-required" aria-hidden="true">*</span>{% endif %}
+          </label>
+          {{ field }}
+          {% if field.help_text %}<p class="qe-help">{{ field.help_text }}</p>{% endif %}
+          {% for error in field.errors %}<p class="qe-error">{{ error }}</p>{% endfor %}
+        </div>
+      {% endfor %}
+
+      <div class="qe-form__actions">
+        <button class="btn primary" type="submit">
+          {% if quiz %}Save changes{% else %}Create quiz{% endif %}
+        </button>
+        <a class="btn" href="{% url 'reports:dashboard' %}">Cancel</a>
+      </div>
+    </form>
+  </section>
+
+  {% if quiz %}
+    <section class="qe-card qe-card--questions">
+      <div class="qe-card__head">
+        <h2 class="qe-card__title">Questions</h2>
+        <a class="btn primary" href="{% url 'quizzes:question_create' quiz.id %}">
+          <span class="icon">＋</span> Add
+        </a>
+      </div>
+
+      {% if questions %}
+        <ol class="qe-question-list">
+          {% for q in questions %}
+            <li class="qe-question" style="--delay: {{ forloop.counter0 }};">
+              <div class="qe-question__head">
+                <span class="qe-question__num">{{ forloop.counter }}</span>
+                <span class="qe-question__pts">{{ q.points }} pt{{ q.points|pluralize }}</span>
+              </div>
+              <p class="qe-question__text">{{ q.text|truncatechars:160 }}</p>
+              <div class="qe-question__actions">
+                <a class="qe-link" href="{% url 'quizzes:question_edit' quiz.id q.id %}">Edit</a>
+              </div>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <div class="qe-empty">
+          <div class="qe-empty__icon">✎</div>
+          <p><strong>No questions yet.</strong></p>
+          <p class="muted">Add at least one question before you can publish this quiz.</p>
+          <a class="btn primary" href="{% url 'quizzes:question_create' quiz.id %}">
+            Add your first question
+          </a>
+        </div>
+      {% endif %}
+    </section>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  // Stagger question cards into view
+  document.querySelectorAll('.qe-question').forEach((el, i) => {
+    el.style.animationDelay = (0.1 + i * 0.06) + 's';
+  });
+
+  // Auto-generate a hint under the form for datetime inputs
+  document.querySelectorAll('input[type="datetime-local"]').forEach((inp) => {
+    inp.addEventListener('change', () => {
+      if (inp.value) {
+        const d = new Date(inp.value);
+        inp.title = d.toLocaleString();
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}

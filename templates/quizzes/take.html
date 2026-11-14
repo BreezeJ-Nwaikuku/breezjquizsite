@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Taking: {{ attempt.quiz.title }}{% endblock %}
+{% block content %}
+<section class="quiz-header">
+  <h1>{{ attempt.quiz.title }}</h1>
+  <p class="muted">Question {{ aq.position|add:"1" }} of {{ total }} · Answered {{ answered }} / {{ total }}</p>
+  <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ answered }}">
+    <span style="width:{% widthratio answered total 100 %}%"></span>
+  </div>
+  <p class="timer" id="timer" data-remaining="{{ remaining }}" aria-live="polite">Time left: <strong>{{ remaining }}s</strong></p>
+</section>
+
+<section class="card" aria-labelledby="question-text">
+  <h2 id="question-text">{{ aq.question.text }}</h2>
+</section>
+
+<form id="answer-form" method="post" action="{% url 'attempts:answer' attempt.quiz.id %}">
+  {% csrf_token %}
+  <input type="hidden" name="attempt_question_id" value="{{ aq.id }}">
+  <fieldset class="card">
+    <legend>Select one answer</legend>
+    {% for c in choices %}
+      <label class="choice">
+        <input type="radio" name="choice_id" value="{{ c.id }}">
+        <span>{{ c.text }}</span>
+      </label>
+    {% endfor %}
+  </fieldset>
+  <button class="btn primary" type="submit">Submit &amp; next</button>
+</form>
+
+<form method="post" action="{% url 'attempts:end' attempt.quiz.id %}" onsubmit="return confirm('End attempt now? You cannot resume.');">
+  {% csrf_token %}
+  <button class="btn danger" type="submit">End attempt early</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/timer.js' %}" defer></script>
+{% endblock %}

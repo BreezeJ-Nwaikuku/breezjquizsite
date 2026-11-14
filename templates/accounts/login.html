@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Staff sign in — School Quiz{% endblock %}
+{% block content %}
+<div class="auth-page">
+  <div class="auth-split">
+
+    <!-- LEFT: animated brand panel -->
+    <div class="auth-panel" aria-hidden="true">
+      <div class="auth-shapes">
+        <span class="shape shape-1"></span>
+        <span class="shape shape-2"></span>
+        <span class="shape shape-3"></span>
+        <span class="shape shape-4"></span>
+        <span class="shape shape-5"></span>
+      </div>
+      <div class="auth-brand">
+        <div class="auth-logo">
+          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2 3 7v6c0 5 3.5 8.5 9 9 5.5-.5 9-4 9-9V7l-9-5z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <h2 class="auth-headline">School Quiz</h2>
+        <p class="auth-tagline">Timed assessments for the classroom.<br>Built for students, teachers, and administrators.</p>
+        <ul class="auth-features">
+          <li><span class="dot"></span>Server-enforced timers</li>
+          <li><span class="dot"></span>Live waiting rooms</li>
+          <li><span class="dot"></span>Instant scoring</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- RIGHT: form -->
+    <div class="auth-form-side">
+      <div class="auth-card">
+        <header class="auth-card-header">
+          <h1>Staff sign in</h1>
+          <p class="muted">Teachers and administrators</p>
+        </header>
+
+        <form method="post" novalidate class="auth-form">
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <div class="msg error" role="alert">
+              {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+            </div>
+          {% endif %}
+
+          <div class="field">
+            <label for="{{ form.username.id_for_label }}">Username</label>
+            <div class="field-input">
+              <svg class="field-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
+              {{ form.username }}
+            </div>
+            {% if form.username.errors %}<small class="field-error">{{ form.username.errors|join:", " }}</small>{% endif %}
+          </div>
+
+          <div class="field">
+            <label for="{{ form.password.id_for_label }}">Password</label>
+            <div class="field-input">
+              <svg class="field-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+              {{ form.password }}
+            </div>
+            {% if form.password.errors %}<small class="field-error">{{ form.password.errors|join:", " }}</small>{% endif %}
+          </div>
+
+          <button class="btn primary auth-submit" type="submit">
+            <span>Sign in</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14M13 6l6 6-6 6"/>
+            </svg>
+          </button>
+        </form>
+
+        <footer class="auth-card-footer">
+          <p class="muted">
+            Are you a student? <a href="{% url 'accounts:student_login' %}">Sign in with your registration number</a>.
+          </p>
+        </footer>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+
+
+{% comment %} {% extends "base.html" %}
+{% block title %}Staff sign in{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Staff sign in</h1>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <p>
+      <label for="{{ form.username.id_for_label }}">Username</label>
+      {{ form.username }}{{ form.username.errors }}
+    </p>
+    <p>
+      <label for="{{ form.password.id_for_label }}">Password</label>
+      {{ form.password }}{{ form.password.errors }}
+    </p>
+    <button class="btn primary" type="submit">Sign in</button>
+  </form>
+  <p class="muted">Students: use your registration number on the <a href="{% url 'accounts:student_login' %}">student sign-in</a> page.</p>
+</section>
+{% endblock %} {% endcomment %}

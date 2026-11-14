@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Attempt: {{ attempt.student.reg_number|default:attempt.student.username }}{% endblock %}
+{% block content %}
+<h1>Attempt: {{ attempt.student.reg_number|default:attempt.student.username }} — {{ attempt.quiz.title }}</h1>
+
+<dl class="card">
+  <dt>Status</dt><dd>{{ attempt.get_status_display }}</dd>
+  <dt>Score</dt><dd>{{ attempt.score|default:"—" }} / {{ attempt.max_score|default:"—" }}</dd>
+  <dt>Started</dt><dd>{{ attempt.started_at|date:"SHORT_DATETIME_FORMAT" }}</dd>
+  <dt>Completed</dt><dd>{{ attempt.finished_at|default:"—" }}</dd>
+</dl>
+
+{% if details %}
+  <h2>Answers</h2>
+  <ol class="review">
+    {% for d in details %}
+      <li>
+        <p><strong>{{ d.aq.question.text }}</strong></p>
+        <p class="muted">Chosen: {{ d.chosen.text|default:"(unanswered)" }}</p>
+        {% if d.correct %}<p class="muted">Correct: {{ d.correct.text }}</p>{% endif %}
+        <p>{% if d.aq.is_correct %}<span class="tag ok">Correct</span>{% else %}<span class="tag bad">Incorrect</span>{% endif %}
+           · {{ d.aq.points_awarded|default:0 }} pts</p>
+      </li>
+    {% endfor %}
+  </ol>
+{% endif %}
+
+<p><a href="{% url 'reports:dashboard' %}">Back</a></p>
+{% endblock %}

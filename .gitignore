@@ -1,1 +1,47 @@
-﻿
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Django
+*.log
+*.sqlite3
+db.sqlite3
+/media/
+/staticfiles/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Backups
+/backups/
+*.dump
+*.sql.gz
+
+# Logs (keep .gitkeep)
+logs/*.log
+logs/*.log.*
+logs/quiz.log
+logs/quiz.log.*
+logs/error.log
+logs/error.log.*
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Tests
+.coverage
+htmlcov/
+.pytest_cache/

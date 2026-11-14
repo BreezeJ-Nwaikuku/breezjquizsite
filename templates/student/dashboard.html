@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}My quizzes{% endblock %}
+{% block content %}
+<h1>My quizzes</h1>
+
+{% if in_progress %}
+<section class="card">
+  <h2>Resume</h2>
+  <ul class="list">
+    {% for a in in_progress %}
+      <li>
+        <strong>{{ a.quiz.title }}</strong>
+        <a class="btn" href="{% url 'attempts:take' a.quiz.id %}">Resume</a>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Available now</h2>
+  {% if quizzes %}
+    <ul class="grid">
+      {% for q in quizzes %}
+        <li class="tile">
+          <h3>{{ q.title }}</h3>
+          <p class="muted">{{ q.instructions|default:""|truncatewords:20 }}</p>
+          <p class="muted">{{ q.question_time_seconds }}s per question · {{ q.attempt_limit }} attempt{{ q.attempt_limit|pluralize }}</p>
+          {% if q.quiz_started_at %}
+            <a class="btn primary" href="{% url 'attempts:take' q.id %}">Take quiz</a>
+          {% else %}
+            <a class="btn primary" href="{% url 'attempts:waiting_room' q.id %}">Enter waiting room</a>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">No quizzes are available right now. Check back when your teacher publishes one.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Past attempts</h2>
+  {% if past %}
+    <table class="table">
+      <thead><tr><th>Quiz</th><th>Status</th><th>Score</th><th>Finished</th><th></th></tr></thead>
+      <tbody>
+        {% for a in past %}
+          <tr>
+            <td>{{ a.quiz.title }}</td>
+            <td>{{ a.get_status_display }}</td>
+            <td>
+              {% if a.score is not None %}{{ a.score }} / {{ a.max_score }}{% else %}—{% endif %}
+              {% if a.max_score and a.score is not None %} ({% widthratio a.score a.max_score 100 %}%){% endif %}
+            </td>
+            <td>{{ a.finished_at|date:"Y-m-d H:i" }}</td>
+            <td><a href="{% url 'reports:result' a.id %}">View</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty">You haven't completed any quizzes yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

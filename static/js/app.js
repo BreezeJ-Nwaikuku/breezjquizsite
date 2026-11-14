@@ -1,0 +1,1 @@
+document.addEventListener('invalid', (e) => { e.target.classList.add('invalid'); }, true);

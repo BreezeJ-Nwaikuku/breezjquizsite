@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Waiting room — {{ quiz.title }}{% endblock %}
+{% block content %}
+<h1>Waiting room — {{ quiz.title }}</h1>
+
+{% if quiz.quiz_started_at %}
+  <p class="banner ok">Started at {{ quiz.quiz_started_at|date:"H:i:s" }}.</p>
+{% else %}
+  <form method="post" action="{% url 'quizzes:start' quiz.id %}">
+    {% csrf_token %}
+    <button class="btn primary" type="submit"
+      {% if quiz.status != 'published' %}disabled{% endif %}>
+      START QUIZ
+    </button>
+    {% if quiz.status != 'published' %}
+      <p class="muted">Publish the quiz before you can start it.</p>
+    {% endif %}
+  </form>
+{% endif %}
+
+<h2>Currently waiting (<span id="waiting-count">…</span>)</h2>
+<ul id="waiting-list" class="reg-grid" aria-live="polite"></ul>
+<p class="empty" id="waiting-empty" hidden>Nobody is waiting yet.</p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.WAITING_ROOM = {
+    statusUrl: "{% url 'attempts:waiting_room_status' quiz.id %}",
+    leaveUrl:  "",
+    csrf: "{{ csrf_token }}",
+    adminView: true
+  };
+</script>
+<script src="{% static 'js/waiting_room.js' %}" defer></script>
+{% endblock %}

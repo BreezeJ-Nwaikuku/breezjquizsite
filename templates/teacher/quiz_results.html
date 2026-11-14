@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Results: {{ quiz.title }}</h1>
+<form method="get" class="row">
+  <input name="q" value="{{ q }}" placeholder="Search reg number">
+  <select name="status">
+    <option value="">Any status</option>
+    <option value="in_progress" {% if status == 'in_progress' %}selected{% endif %}>In progress</option>
+    <option value="completed" {% if status == 'completed' %}selected{% endif %}>Completed</option>
+  </select>
+  <button class="btn" type="submit">Filter</button>
+  <a class="btn" href="{% url 'reports:quiz_results_csv' pk=quiz.pk %}">Export CSV</a>
+</form>
+<table class="table">
+<thead>
+  <tr>
+    <th>Student</th><th>Status</th><th>Score</th><th>Percent</th>
+    <th>Started</th><th>Finished</th><th></th>
+  </tr>
+</thead>
+...
+<td>{{ a.score|default:"—" }} / {{ a.max_score|default:"—" }}</td>
+<td>
+  {% if a.max_score and a.score is not None %}
+    {% widthratio a.score a.max_score 100 %}%
+  {% else %}
+    —
+  {% endif %}
+</td>
+  <tbody>
+    {% for a in page %}
+      <tr>
+        <td>{{ a.student.reg_number|default:a.student.username }}</td>
+        <td>{{ a.get_status_display }}</td>
+        <td>{{ a.score|default:"—" }} / {{ a.max_score|default:"—" }}</td>
+        <td>{{ a.started_at|date:"Y-m-d H:i" }}</td>
+        <td>{{ a.finished_at|date:"Y-m-d H:i"|default:"—" }}</td>
+        <td><a href="{% url 'reports:result' a.id %}">Details</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="empty">No attempts.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if page.has_other_pages %}
+<nav class="pager">
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Prev</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

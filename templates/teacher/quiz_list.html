@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Quizzes{% endblock %}
+{% block content %}
+<h1>Quizzes</h1>
+<p><a class="btn primary" href="{% url 'quizzes:create' %}">New quiz</a></p>
+<table class="table">
+  <thead><tr><th>Title</th><th>Owner</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+    {% for q in quizzes %}
+      <tr>
+        <td>{{ q.title }}</td>
+        <td>{{ q.owner.reg_number|default:q.owner.username }}</td>
+        <td>{{ q.get_status_display }}</td>
+        <td>
+          <a href="{% url 'quizzes:edit' q.id %}">Edit</a> ·
+          <a href="{% url 'reports:quiz_results' q.id %}">Results</a>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="4" class="empty">No quizzes yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

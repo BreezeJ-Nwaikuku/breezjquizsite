@@ -1,0 +1,210 @@
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+
+from .forms import QuizForm, QuestionForm, ChoiceFormSet, AssignmentForm
+from .models import Assignment, Quiz, Question
+
+
+def _owns_or_admin(user, quiz):
+    return user.is_admin or quiz.owner_id == user.id
+
+
+@login_required
+def quiz_list(request):
+    if request.user.is_admin:
+        qs = Quiz.objects.all()
+    elif request.user.is_teacher:
+        qs = Quiz.objects.filter(owner=request.user)
+    else:
+        return redirect("reports:dashboard")
+    return render(request, "teacher/quiz_list.html", {"quizzes": qs.select_related("owner")})
+
+
+@login_required
+def quiz_create(request):
+    if not (request.user.is_teacher or request.user.is_admin):
+        return redirect("reports:dashboard")
+    form = QuizForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        quiz = form.save(commit=False)
+        quiz.owner = request.user
+        quiz.save()
+        messages.success(request, "Quiz created. Add questions next.")
+        return redirect("quizzes:edit", pk=quiz.pk)
+    return render(request, "teacher/quiz_form.html", {"form": form})
+
+
+@login_required
+def quiz_edit(request, pk):
+    quiz = get_object_or_404(Quiz, pk=pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+    form = QuizForm(request.POST or None, instance=quiz)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Quiz saved.")
+        return redirect("quizzes:edit", pk=quiz.pk)
+    return render(request, "teacher/quiz_form.html", {
+        "form": form, "quiz": quiz,
+        "questions": quiz.questions.prefetch_related("choices").all(),
+    })
+
+
+@login_required
+def question_create(request, quiz_pk):
+    quiz = get_object_or_404(Quiz, pk=quiz_pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+    if request.method == "POST":
+        form = QuestionForm(request.POST)
+        formset = ChoiceFormSet(request.POST)
+        if form.is_valid() and formset.is_valid():
+            with transaction.atomic():
+                q = form.save(commit=False)
+                q.quiz = quiz
+                if not q.order:
+                    from django.db.models import Max
+                    nxt = Question.objects.filter(quiz=quiz).aggregate(Max("order"))["order__max"]
+                    q.order = (nxt or 0) + 1
+                q.save()
+                formset.instance = q
+                formset.save()
+            messages.success(request, "Question added.")
+            return redirect("quizzes:edit", pk=quiz.pk)
+    else:
+        form = QuestionForm()
+        formset = ChoiceFormSet()
+    return render(request, "teacher/question_form.html", {
+        "quiz": quiz, "form": form, "formset": formset,
+    })
+
+
+@login_required
+def question_edit(request, quiz_pk, question_pk):
+    quiz = get_object_or_404(Quiz, pk=quiz_pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+    question = get_object_or_404(Question, pk=question_pk, quiz=quiz)
+    if request.method == "POST":
+        form = QuestionForm(request.POST, instance=question)
+        formset = ChoiceFormSet(request.POST, instance=question)
+        if form.is_valid() and formset.is_valid():
+            with transaction.atomic():
+                form.save()
+                formset.save()
+            messages.success(request, "Question updated.")
+            return redirect("quizzes:edit", pk=quiz.pk)
+    else:
+        form = QuestionForm(instance=question)
+        formset = ChoiceFormSet(instance=question)
+    return render(request, "teacher/question_form.html", {
+        "quiz": quiz, "question": question, "form": form, "formset": formset,
+    })
+
+
+@login_required
+def quiz_publish(request, pk):
+    quiz = get_object_or_404(Quiz, pk=pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+    if request.method != "POST":
+        return redirect("quizzes:edit", pk=quiz.pk)
+    errors = quiz.publish_validation_errors()
+    if errors:
+        for e in errors:
+            messages.error(request, e)
+        return redirect("quizzes:edit", pk=quiz.pk)
+    quiz.status = Quiz.Status.PUBLISHED
+    quiz.published_at = timezone.now()
+    quiz.save(update_fields=["status", "published_at"])
+    messages.success(request, "Quiz published.")
+    return redirect("quizzes:edit", pk=quiz.pk)
+
+
+@login_required
+def quiz_unpublish(request, pk):
+    quiz = get_object_or_404(Quiz, pk=pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+    if request.method == "POST":
+        quiz.status = Quiz.Status.DRAFT
+        quiz.save(update_fields=["status"])
+    return redirect("quizzes:edit", pk=quiz.pk)
+
+
+@login_required
+def quiz_archive(request, pk):
+    quiz = get_object_or_404(Quiz, pk=pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+    if request.method == "POST":
+        quiz.status = Quiz.Status.ARCHIVED
+        quiz.save(update_fields=["status"])
+    return redirect("quizzes:edit", pk=quiz.pk)
+
+
+@login_required
+def quiz_assign(request, pk):
+    quiz = get_object_or_404(Quiz, pk=pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+    form = AssignmentForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.instance.quiz = quiz
+        form.save()
+        messages.success(request, "Assignment added.")
+        return redirect("quizzes:assign", pk=quiz.pk)
+    return render(request, "teacher/quiz_assign.html", {
+        "quiz": quiz, "form": form,
+        "assignments": quiz.assignments.select_related("classroom", "student"),
+    })
+
+
+@login_required
+def start_quiz(request, pk):
+    """
+    Admin/teacher presses Start. Sets quiz_started_at = now() exactly once.
+    Idempotent: pressing twice does not move the timestamp.
+    """
+    quiz = get_object_or_404(Quiz, pk=pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+    if request.method != "POST":
+        return redirect("reports:dashboard")
+    if quiz.status != Quiz.Status.PUBLISHED:
+        messages.error(request, "Publish the quiz before starting it.")
+        return redirect("quizzes:edit", pk=quiz.pk)
+    if not quiz.can_be_taken_at():
+        messages.error(request, "Quiz is outside its availability window.")
+        return redirect("quizzes:edit", pk=quiz.pk)
+    if quiz.quiz_started_at is None:
+        quiz.quiz_started_at = timezone.now()
+        quiz.save(update_fields=["quiz_started_at"])
+        messages.success(request, "Quiz started. Students are being released now.")
+    else:
+        messages.info(request, f"Quiz was already started at {quiz.quiz_started_at:%H:%M:%S}.")
+    return redirect("quizzes:waiting_room_admin", pk=quiz.pk)
+
+
+@login_required
+def waiting_room_admin(request, pk):
+    """Admin/teacher view: watch the room, press Start, see who's in."""
+    quiz = get_object_or_404(Quiz, pk=pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+    return render(request, "teacher/waiting_room_admin.html", {"quiz": quiz})
+
+
+@login_required
+def quiz_unassign(request, pk, assignment_pk):
+    quiz = get_object_or_404(Quiz, pk=pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+    if request.method == "POST":
+        Assignment.objects.filter(pk=assignment_pk, quiz=quiz).delete()
+        messages.success(request, "Assignment removed.")
+    return redirect("quizzes:assign", pk=quiz.pk)

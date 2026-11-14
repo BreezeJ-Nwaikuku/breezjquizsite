@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Result: {{ attempt.quiz.title }}{% endblock %}
+{% block content %}
+<h1>Result: {{ attempt.quiz.title }}</h1>
+
+<div class="card">
+  <div><span class="label">Score</span>
+    <span class="value">{{ attempt.score|default:"—" }} / {{ attempt.max_score|default:"—" }}</span></div>
+  <div><span class="label">Status</span>
+    <span class="value">{{ attempt.get_status_display }}</span></div>
+  <div><span class="label">Completed</span>
+    <span class="value">{{ attempt.finished_at|date:"SHORT_DATETIME_FORMAT"|default:"—" }}</span></div>
+</div>
+
+{% if attempt.quiz.reveal_answers_after and not attempt.quiz.reveal_answers_after <= now %}
+  <p class="muted">Answers will be revealed after
+    {{ attempt.quiz.reveal_answers_after|date:"SHORT_DATETIME_FORMAT" }}.</p>
+{% endif %}
+
+<p><a href="{% url 'reports:dashboard' %}">Back to dashboard</a></p>
+{% endblock %}

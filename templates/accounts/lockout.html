@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Account temporarily locked{% endblock %}
+{% block content %}
+<section class="card narrow" style="text-align:center;">
+  <div style="font-size:3rem; margin-bottom:0.5rem;" aria-hidden="true">🔒</div>
+  <h1>Too many failed attempts</h1>
+  <p>This account has been temporarily locked to protect it from password guessing.</p>
+  <p class="muted">
+    You can try again in about <strong>15 minutes</strong>, or ask
+    your teacher or the school administrator to unlock it right away.
+  </p>
+  <div style="margin-top:2rem; display:flex; gap:.75rem; justify-content:center; flex-wrap:wrap;">
+    <a class="btn" href="{% url 'accounts:student_login' %}">Use a different reg number</a>
+    <a class="btn" href="{% url 'accounts:login' %}">Staff sign-in</a>
+  </div>
+</section>
+{% endblock %}

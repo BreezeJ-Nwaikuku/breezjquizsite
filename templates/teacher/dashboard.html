@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Teacher dashboard{% endblock %}
+{% block content %}
+<h1>Teacher dashboard</h1>
+<div class="row">
+  <a class="btn primary" href="{% url 'quizzes:create' %}">New quiz</a>
+ {% if user.is_staff %}
+  <a class="btn" href="/admin/classrooms/classroom/add/">New classroom</a>
+{% endif %}
+</div>
+
+<section class="card">
+  <h2>Your quizzes</h2>
+  {% if quizzes %}
+    <table class="table">
+      <thead>
+        <tr><th>Title</th><th>Status</th><th>Started</th><th>Attempts</th><th>Avg</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for q in quizzes %}
+          <tr>
+            <td>{{ q.title }}</td>
+            <td>{{ q.get_status_display }}</td>
+            <td>{% if q.quiz_started_at %}{{ q.quiz_started_at|date:"H:i:s" }}{% else %}—{% endif %}</td>
+            <td>{{ q.attempt_count }}</td>
+            <td>{{ q.avg_score|floatformat:1|default:"—" }}</td>
+            <td>
+              <a href="{% url 'quizzes:edit' q.id %}">Edit</a> ·
+              <a href="{% url 'quizzes:waiting_room_admin' q.id %}">Room</a> ·
+              <a href="{% url 'reports:quiz_results' q.id %}">Results</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty">No quizzes yet.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Recent attempts</h2>
+  {% if recent %}
+    <table class="table">
+      <thead><tr><th>Student</th><th>Quiz</th><th>Status</th><th>Score</th><th></th></tr></thead>
+      <tbody>
+        {% for a in recent %}
+          <tr>
+            <td>{{ a.student.reg_number|default:a.student.username }}</td>
+            <td>{{ a.quiz.title }}</td>
+            <td>{{ a.get_status_display }}</td>
+            <td>
+              {% if a.score is not None %}{{ a.score }} / {{ a.max_score }}{% else %}—{% endif %}
+              {% if a.max_score and a.score is not None %} ({% widthratio a.score a.max_score 100 %}%){% endif %}
+            </td>
+            <td><a href="{% url 'reports:result' a.id %}">View</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}<p class="empty">No attempts yet.</p>{% endif %}
+</section>
+{% endblock %}

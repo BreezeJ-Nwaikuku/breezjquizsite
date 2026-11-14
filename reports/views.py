@@ -1,0 +1,131 @@
+import csv
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
+from django.db.models import Avg, Count
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+
+from quizzes.models import Quiz, Assignment
+from classrooms.models import Classroom
+from attempts.models import Attempt
+from attempts.services import quizzes_visible_to_student
+
+@login_required
+def dashboard(request):
+    u = request.user
+    if u.is_admin:
+        # Superusers and admins go to the teacher dashboard by default;
+        # they can reach /admin/ from the top nav.
+        return _teacher_dashboard(request)
+    if u.is_teacher:
+        return _teacher_dashboard(request)
+    return _student_dashboard(request)
+
+
+def _student_dashboard(request):
+    visible = quizzes_visible_to_student(request.user)
+    in_progress = Attempt.objects.filter(
+        student=request.user, status=Attempt.Status.IN_PROGRESS,
+    ).select_related("quiz")
+    past = Attempt.objects.filter(
+        student=request.user,
+    ).exclude(status=Attempt.Status.IN_PROGRESS).select_related("quiz").order_by("-finished_at")[:20]
+    return render(request, "student/dashboard.html", {
+        "quizzes": visible, "in_progress": in_progress, "past": past,
+    })
+
+
+def _teacher_dashboard(request):
+    quizzes = Quiz.objects.filter(owner=request.user).annotate(
+        attempt_count=Count("attempts"),
+        avg_score=Avg("attempts__score"),
+    )
+    classrooms = Classroom.objects.filter(teacher=request.user)
+    recent = Attempt.objects.filter(quiz__owner=request.user).select_related(
+        "student", "quiz",
+    ).order_by("-started_at")[:20]
+    return render(request, "teacher/dashboard.html", {
+        "quizzes": quizzes, "classrooms": classrooms, "recent": recent,
+    })
+
+
+@login_required
+def result(request, attempt_id):
+    attempt = get_object_or_404(
+        Attempt.objects.select_related("quiz", "student"), pk=attempt_id,
+    )
+    allowed = (
+        attempt.student_id == request.user.id
+        or request.user.is_admin
+        or attempt.quiz.owner_id == request.user.id
+    )
+    if not allowed:
+        raise PermissionDenied
+
+    can_reveal = (
+        request.user.is_admin
+        or attempt.quiz.owner_id == request.user.id
+        or attempt.quiz.reveal_answers_after is None
+        or (attempt.finished_at and attempt.quiz.reveal_answers_after <= attempt.finished_at)
+    )
+
+    details = []
+    if can_reveal:
+        for aq in attempt.questions.select_related("question").prefetch_related("question__choices", "answer__choice"):
+            correct = aq.question.choices.filter(is_correct=True).first()
+            try:
+                chosen = aq.answer.choice
+            except Exception:
+                chosen = None
+            details.append({"aq": aq, "correct": correct, "chosen": chosen})
+
+    return render(request, "quizzes/result.html", {
+        "attempt": attempt, "details": details, "can_reveal": can_reveal,
+    })
+
+
+@login_required
+def quiz_results(request, pk):
+    quiz = get_object_or_404(Quiz, pk=pk)
+    if not (request.user.is_admin or quiz.owner_id == request.user.id):
+        raise PermissionDenied
+    qs = Attempt.objects.filter(quiz=quiz).select_related("student").order_by("-started_at")
+    q = request.GET.get("q")
+    if q:
+        qs = qs.filter(student__reg_number__icontains=q)
+    status = request.GET.get("status")
+    if status:
+        qs = qs.filter(status=status)
+    paginator = Paginator(qs, 25)
+    page = paginator.get_page(request.GET.get("page"))
+    return render(request, "teacher/quiz_results.html", {
+        "quiz": quiz, "page": page, "q": q or "", "status": status or "",
+    })
+
+
+@login_required
+def quiz_results_csv(request, pk):
+    quiz = get_object_or_404(Quiz, pk=pk)
+    if not (request.user.is_admin or quiz.owner_id == request.user.id):
+        raise PermissionDenied
+    resp = HttpResponse(content_type="text/csv")
+    resp["Content-Disposition"] = f'attachment; filename="quiz-{pk}-results.csv"'
+    w = csv.writer(resp)
+    w.writerow(["reg_number", "status", "score", "max_score", "percent", "started_at", "finished_at"])
+    for a in Attempt.objects.filter(quiz=quiz).select_related("student"):
+        pct = ""
+        if a.max_score and a.score is not None:
+            pct = round(a.score * 100 / a.max_score)
+        w.writerow([
+            a.student.reg_number or a.student.username,
+            a.status,
+            a.score if a.score is not None else "",
+            a.max_score if a.max_score is not None else "",
+            pct,
+            a.started_at,
+            a.finished_at or "",
+        ])
+    return resp

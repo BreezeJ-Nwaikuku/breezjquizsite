@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Student sign in{% endblock %}
+
+{% block content %}
+<div class="login-stage">
+  <div class="login-glow login-glow-a" aria-hidden="true"></div>
+  <div class="login-glow login-glow-b" aria-hidden="true"></div>
+
+  <section class="login-card narrow">
+    <div class="login-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+        <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+      </svg>
+    </div>
+
+    <h1 class="login-title">Student sign in</h1>
+    <p class="login-subtitle">
+      Enter the registration number your teacher registered for you.
+    </p>
+
+    <form method="post" novalidate class="login-form">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+
+      <div class="login-field">
+        <label for="{{ form.reg_number.id_for_label }}" class="login-label">
+          Registration number
+        </label>
+        <div class="login-input-wrap">
+          <svg class="login-input-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2"/>
+            <path d="M7 8h10M7 12h10M7 16h6"/>
+          </svg>
+          {{ form.reg_number }}
+        </div>
+        {{ form.reg_number.errors }}
+      </div>
+
+      <button class="btn primary login-submit" type="submit">
+        <span>Sign in</span>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14M13 6l6 6-6 6"/>
+        </svg>
+      </button>
+    </form>
+
+    <div class="login-divider"><span>or</span></div>
+
+    <p class="login-foot">
+      Staff? <a href="{% url 'accounts:login' %}">Sign in here</a>
+    </p>
+  </section>
+</div>
+{% endblock %}
+
+
+
+{% comment %} {% extends "base.html" %}
+{% block title %}Student sign in{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Student sign in</h1>
+  <p class="muted">Enter the registration number your teacher registered for you.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <p>
+      <label for="{{ form.reg_number.id_for_label }}">Registration number</label>
+      {{ form.reg_number }}{{ form.reg_number.errors }}
+    </p>
+    <button class="btn primary" type="submit">Sign in</button>
+  </form>
+  <p class="muted">Staff: <a href="{% url 'accounts:login' %}">sign in here</a>.</p>
+</section>
+{% endblock %} {% endcomment %}

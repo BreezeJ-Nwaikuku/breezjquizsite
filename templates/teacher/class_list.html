@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Classes</h1>
+<p><a class="btn primary" href="{% url 'classrooms:create' %}">New class</a></p>
+<ul>
+  {% for c in classes %}<li>{{ c.name }} — <a href="{% url 'classrooms:update' c.pk %}">Edit</a></li>
+  {% empty %}<li class="empty">No classes yet.</li>{% endfor %}
+</ul>
+{% endblock %}

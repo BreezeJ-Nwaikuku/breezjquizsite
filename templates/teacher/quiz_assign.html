@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Assign "{{ quiz.title }}"</h1>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button class="btn primary" type="submit">Assign</button>
+</form>
+<h2>Existing assignments</h2>
+<ul>
+  {% for a in assignments %}
+    <li>
+      {% if a.classroom %}Class {{ a.classroom.name }}{% else %}Student {{ a.student.reg_number|default:a.student.username }}{% endif %}
+      <form method="post" action="{% url 'quizzes:unassign' quiz.pk a.pk %}" class="inline">
+        {% csrf_token %}
+        <button class="link" type="submit" onclick="return confirm('Remove this assignment?')">Remove</button>
+      </form>
+    </li>
+  {% empty %}<li>None yet.</li>{% endfor %}
+</ul><h2>Existing assignments</h2>
+<ul>
+  {% for a in assignments %}
+    <li>{% if a.classroom %}Class {{ a.classroom.name }}{% else %}Student {{ a.student.reg_number|default:a.student.username }}{% endif %}</li>
+  {% empty %}<li>None yet.</li>{% endfor %}
+</ul>
+{% endblock %}
