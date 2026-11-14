@@ -155,6 +155,10 @@ SECURE_REFERRER_POLICY = "same-origin"
 # Quiz defaults
 DEFAULT_QUESTION_TIME_SECONDS = 30
 
+# Quiz attempt recovery
+QUIZ_RECOVERY_GRACE_SECONDS = int(os.environ.get("QUIZ_RECOVERY_GRACE_SECONDS", "90"))
+QUIZ_RECOVERY_EXTENSION_SECONDS = int(os.environ.get("QUIZ_RECOVERY_EXTENSION_SECONDS", "60"))
+
 # ---- Rate limiting (django-axes) ----
 AXES_ENABLED = True
 AXES_FAILURE_LIMIT = 5

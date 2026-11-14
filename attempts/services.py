@@ -174,3 +174,60 @@ def finalize_attempt(attempt):
             }},
         )
         return attempt
+
+
+from django.conf import settings
+from audit.services import log as audit_log
+from audit.models import AuditAction
+
+
+def check_and_recover(attempt, aq):
+    """
+    If `aq.deadline` has passed, but within the recovery grace window,
+    extend it. Returns one of:
+      - ("ok", None)              → deadline hasn't passed, proceed normally
+      - ("recovered", new_deadline) → deadline was extended, show recovered banner
+      - ("expired", None)          → deadline passed beyond grace, must advance
+    """
+    now = timezone.now()
+    if aq.deadline is None or now < aq.deadline:
+        return ("ok", None)
+
+    grace_seconds = getattr(settings, "QUIZ_RECOVERY_GRACE_SECONDS", 90)
+    extension_seconds = getattr(settings, "QUIZ_RECOVERY_EXTENSION_SECONDS", 60)
+
+    # How long ago did the deadline pass?
+    seconds_past = (now - aq.deadline).total_seconds()
+
+    if seconds_past > grace_seconds:
+        return ("expired", None)
+
+    # Extension granted — but only once per question
+    if getattr(aq, "_recovery_extended", False):
+        return ("expired", None)
+
+    new_deadline = aq.deadline + timezone.timedelta(seconds=extension_seconds)
+    aq.deadline = new_deadline
+    aq.save(update_fields=["deadline"])
+
+    # Log the recovery
+    audit_log(
+        action=AuditAction.ATTEMPT_RECOVERED,
+        target_type="attempts.AttemptQuestion",
+        target_id=aq.pk,
+        target_repr=f"{attempt.student.reg_number if attempt.student else '?'} Q{aq.position}",
+        metadata={
+            "attempt_id": str(attempt.id),
+            "student_id": str(attempt.student_id),
+            "quiz_id": str(attempt.quiz_id),
+            "question_position": aq.position,
+            "original_deadline": (aq.deadline - timezone.timedelta(seconds=extension_seconds)).isoformat(),
+            "new_deadline": new_deadline.isoformat(),
+            "seconds_past_deadline": round(seconds_past, 1),
+            "grace_seconds": grace_seconds,
+            "extension_seconds": extension_seconds,
+        },
+        actor=attempt.student,
+    )
+
+    return ("recovered", new_deadline)

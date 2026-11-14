@@ -11,6 +11,14 @@
   <p class="timer" id="timer" data-remaining="{{ remaining }}" aria-live="polite">Time left: <strong>{{ remaining }}s</strong></p>
 </section>
 
+{% if recovered %}
+  <div class="banner" style="background: #d1fae5; border-color: #6ee7b7; color: #065f46; margin-bottom: 1rem;">
+    <strong>⚠ You reconnected.</strong>
+    Your time on this question was extended by the amount you lost. You have
+    <strong>{{ recovered_seconds }}s</strong> remaining. Continue answering normally.
+  </div>
+{% endif %}
+
 <section class="card" aria-labelledby="question-text">
   <h2 id="question-text">{{ aq.question.text }}</h2>
 </section>

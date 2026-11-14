@@ -95,20 +95,40 @@ def take_attempt(request, quiz_id):
 
     start_current_question(aq, quiz)
 
-    now = timezone.now()
-    if aq.deadline is not None and now >= aq.deadline:
+    # Check for recovery opportunity (disconnect grace period)
+    from .services import check_and_recover
+    recovery_state, new_deadline = check_and_recover(attempt, aq)
+
+    if recovery_state == "expired":
+        # Deadline passed beyond grace — record as unanswered and advance
         submit_answer(request.user, attempt.id, aq.id, None)
         return redirect("attempts:take", quiz_id=quiz.id)
 
+    # If "recovered", the deadline was extended server-side
+    # If "ok", normal flow
+    now = timezone.now()
     remaining = max(0, int((aq.deadline - now).total_seconds()))
-    return render(request, "quizzes/take.html", {
+
+    context = {
         "attempt": attempt,
         "aq": aq,
         "remaining": remaining,
         "total": attempt.questions.count(),
         "answered": attempt.questions.filter(answered_at__isnull=False).count(),
         "choices": aq.question.choices.filter(id__in=aq.choice_order),
-    })
+    }
+
+    if recovery_state == "recovered":
+        context["recovered"] = True
+        context["recovered_seconds"] = int(remaining)
+        messages.info(
+            request,
+            f"Welcome back — your time on this question was extended "
+            f"because your connection dropped. You have {int(remaining)} seconds remaining.",
+        )
+
+    return render(request, "quizzes/take.html", context)
+
 
 
 @login_required

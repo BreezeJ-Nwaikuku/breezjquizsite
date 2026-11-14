@@ -57,6 +57,7 @@ class AuditAction(models.TextChoices):
     ATTEMPT_STARTED = "attempt.started", "Attempt started"
     ATTEMPT_COMPLETED = "attempt.completed", "Attempt completed"
     ATTEMPT_DELETED = "attempt.deleted", "Attempt deleted (manual)"
+    ATTEMPT_RECOVERED = "attempt.recovered", "Attempt recovered after disconnect"
 
 
 class AuditLog(models.Model):
