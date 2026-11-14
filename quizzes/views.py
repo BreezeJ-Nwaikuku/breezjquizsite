@@ -607,3 +607,75 @@ def bank_add_to_quiz(request, pk):
         messages.error(request, f"Failed to add questions: {e}")
 
     return redirect("quizzes:edit", pk=quiz.pk)
+
+
+@login_required
+def quiz_bulk_add_from_bank(request, pk):
+    """
+    Two-stage flow:
+    - GET: show a picker with checkboxes for every bank question this teacher owns.
+    - POST: copy the selected bank questions into the quiz.
+    """
+    from .models import BankQuestion
+    from .forms import BulkAddFromBankForm
+    from .services import bulk_copy_bank_to_quiz
+
+    quiz = get_object_or_404(Quiz, pk=pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+
+    # Load the teacher's active bank questions (only their own)
+    bank_qs = BankQuestion.objects.filter(
+        owner=request.user, is_active=True,
+    ).prefetch_related("choices").order_by("-updated_at")
+
+    # Optional search / tag filters (reuse the same UX as the bank page)
+    q = request.GET.get("q", "").strip()
+    if q:
+        from django.db.models import Q
+        bank_qs = bank_qs.filter(
+            Q(text__icontains=q) | Q(tags__icontains=q) | Q(explanation__icontains=q)
+        )
+    tag = request.GET.get("tag", "").strip()
+    if tag:
+        bank_qs = bank_qs.filter(tags__icontains=tag)
+
+    if request.method == "POST":
+        form = BulkAddFromBankForm(request.POST, bank_questions=bank_qs)
+        if form.is_valid():
+            selected_ids = form.cleaned_data["selected"]
+            # Fetch the actual BankQuestion instances in the order selected
+            # (the form preserves order from POST, but we filter by ownership to be safe)
+            bank_questions = list(
+                BankQuestion.objects.filter(
+                    pk__in=selected_ids,
+                    owner=request.user,
+                    is_active=True,
+                )
+            )
+
+            if not bank_questions:
+                messages.warning(request, "None of the selected questions are valid.")
+                return redirect("quizzes:bulk_add_from_bank", pk=quiz.pk)
+
+            try:
+                created = bulk_copy_bank_to_quiz(bank_questions, quiz, owner=request.user)
+                messages.success(
+                    request,
+                    f"Added {len(created)} question{'s' if len(created) != 1 else ''} "
+                    f"from your bank to this quiz."
+                )
+                return redirect("quizzes:edit", pk=quiz.pk)
+            except ValueError as e:
+                messages.error(request, str(e))
+                # fall through to re-render the picker with the error shown
+    else:
+        form = BulkAddFromBankForm(bank_questions=bank_qs)
+
+    return render(request, "teacher/bank_picker.html", {
+        "quiz": quiz,
+        "form": form,
+        "bank_count": bank_qs.count(),
+        "q": q,
+        "tag": tag,
+    })

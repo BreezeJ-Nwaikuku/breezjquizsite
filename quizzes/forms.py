@@ -93,3 +93,21 @@ BankChoiceFormSet = inlineformset_factory(
     validate_min=True,
     can_delete=True,
 )
+
+
+class BulkAddFromBankForm(forms.Form):
+    """Form with dynamically-populated checkboxes for bank questions."""
+    selected = forms.MultipleChoiceField(
+        widget=forms.CheckboxSelectMultiple,
+        required=True,
+        error_messages={
+            "required": "Select at least one bank question.",
+        },
+    )
+
+    def __init__(self, *args, bank_questions=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if bank_questions is not None:
+            self.fields["selected"].choices = [
+                (str(bq.pk), bq.text[:100]) for bq in bank_questions
+            ]

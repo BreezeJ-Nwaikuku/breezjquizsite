@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Add from bank — {{ quiz.title }}{% endblock %}
+{% block content %}
+<div style="display:flex; align-items:baseline; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+  <div>
+    <h1 style="margin:0;">Add from bank</h1>
+    <p class="muted" style="margin:0.25rem 0 0;">
+      {{ quiz.title }} · {{ bank_count }} question{{ bank_count|pluralize }} in your bank
+    </p>
+  </div>
+  <a class="btn" href="{% url 'quizzes:edit' quiz.pk %}">← Back to quiz</a>
+</div>
+
+{# ---- Search / tag filters ---- #}
+<form method="get" class="row" style="gap:0.5rem; margin-block:1.5rem; align-items:center;">
+  <input name="q" value="{{ q }}" placeholder="Search text, tags, explanation…" style="flex:1; min-width:200px; padding:0.5rem 0.75rem; border:1px solid var(--color-border); border-radius:8px; font:inherit;">
+  <button class="btn primary" type="submit">Search</button>
+  {% if q or tag %}
+    <a class="btn" href="{% url 'quizzes:bulk_add_from_bank' quiz.pk %}">Clear</a>
+  {% endif %}
+</form>
+
+{% if not bank_count %}
+  {% include "includes/empty_state.html" with icon="quiz" title="Your bank is empty" message="Save questions to your bank first, then you can pick them here." %}
+{% else %}
+  <form method="post">
+    {% csrf_token %}
+
+    {# Error display #}
+    {% if form.errors %}
+      <div class="msg error" role="alert" style="margin-bottom:1rem;">
+        {{ form.errors.selected.0 }}
+      </div>
+    {% endif %}
+
+    {# Selection bar #}
+    <div class="card" style="padding:0.75rem 1rem; margin-bottom:1rem; display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+      <button type="button" class="btn" onclick="document.querySelectorAll('input[name=\'selected\']').forEach(c => c.checked = true); updateCount();">Select all</button>
+      <button type="button" class="btn" onclick="document.querySelectorAll('input[name=\'selected\']').forEach(c => c.checked = false); updateCount();">Clear all</button>
+      <span id="sel-count" class="muted" style="margin-left:auto;">
+        0 selected
+      </span>
+    </div>
+
+    {# Question list — each row is a checkbox + preview #}
+    <ul style="list-style:none; padding:0; margin:0; display:grid; gap:0.5rem;">
+      {% for bq in form.selected.field.choices %}
+        <li class="card" style="padding:1rem 1.25rem; display:flex; gap:1rem; align-items:flex-start;">
+          <input type="checkbox" name="selected" value="{{ bq.0 }}" id="sel-{{ bq.0 }}"
+                 style="margin-top:0.35rem; transform: scale(1.3);"
+                 onchange="updateCount();">
+          <label for="sel-{{ bq.0 }}" style="flex:1; cursor:pointer; margin:0;">
+            <span style="font-weight:600; display:block; font-size:0.95rem; color:var(--color-text);">{{ bq.1 }}</span>
+          </label>
+        </li>
+      {% endfor %}
+    </ul>
+
+    <div class="row" style="margin-top:1.5rem; justify-content:flex-end;">
+      <a class="btn" href="{% url 'quizzes:edit' quiz.pk %}">Cancel</a>
+      <button class="btn primary" type="submit">Add selected to quiz</button>
+    </div>
+  </form>
+{% endif %}
+
+{% block scripts %}
+<script>
+function updateCount() {
+  const n = document.querySelectorAll('input[name="selected"]:checked').length;
+  document.getElementById('sel-count').textContent = n + ' selected';
+}
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('input[name="selected"]').forEach(c => c.addEventListener('change', updateCount));
+  updateCount();
+});
+</script>
+{% endblock %}
+{% endblock %}
