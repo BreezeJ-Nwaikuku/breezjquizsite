@@ -270,3 +270,38 @@ def quiz_unassign(request, pk, assignment_pk):
         Assignment.objects.filter(pk=assignment_pk, quiz=quiz).delete()
         messages.success(request, "Assignment removed.")
     return redirect("quizzes:assign", pk=quiz.pk)
+
+
+from .services import compute_question_analytics
+
+
+@login_required
+def quiz_analytics(request, pk):
+    """Per-question analytics for a quiz. Teacher (owner) or admin only."""
+    quiz = get_object_or_404(Quiz, pk=pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+
+    analytics = compute_question_analytics(quiz)
+
+    # Compute class-level summary
+    if analytics:
+        total_questions = len(analytics)
+        total_correct = sum(a["correct_count"] for a in analytics)
+        total_answered = sum(
+            a["correct_count"] + a["incorrect_count"] + a["unanswered_count"]
+            for a in analytics
+        )
+        overall_rate = (total_correct / total_answered) if total_answered else 0.0
+    else:
+        total_questions = 0
+        total_correct = 0
+        overall_rate = 0.0
+
+    return render(request, "teacher/quiz_analytics.html", {
+        "quiz": quiz,
+        "analytics": analytics,
+        "total_questions": total_questions,
+        "total_correct": total_correct,
+        "overall_rate": overall_rate,
+    })

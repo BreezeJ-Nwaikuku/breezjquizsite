@@ -2061,3 +2061,93 @@ h1, h2, h3 { line-height: 1.2; }
 @media (prefers-reduced-motion: reduce) {
   .empty-state__icon { animation: none; }
 }
+
+
+/* ---- Analytics table ---- */
+.analytics-table td, .analytics-table th {
+  vertical-align: middle;
+}
+
+.analytics-table .analytics-detail-row td {
+  background: #f8fafc;
+  padding-top: 0.5rem;
+  padding-bottom: 0.75rem;
+}
+
+/* Horizontal bar for correct-rate */
+.analytics-bar {
+  position: relative;
+  height: 10px;
+  background: #e5e7eb;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.analytics-bar__fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+  background: #94a3b8;
+}
+
+.analytics-bar__fill--good { background: #16a34a; }
+.analytics-bar__fill--fair { background: #d97706; }
+.analytics-bar__fill--bad  { background: #dc2626; }
+
+.analytics-bar__label {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+/* Choice distribution list */
+.choice-dist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 640px;
+}
+
+.choice-dist__item {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.choice-dist__item--correct .choice-dist__bar {
+  background: #16a34a;
+}
+
+.choice-dist__label {
+  font-size: 0.85rem;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.choice-dist__bar-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.choice-dist__bar {
+  height: 8px;
+  background: #cbd5e1;
+  border-radius: 4px;
+  min-width: 2px;
+  transition: width 0.3s ease;
+}
+
+.choice-dist__count {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 2em;
+}

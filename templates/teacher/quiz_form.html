@@ -41,6 +41,7 @@
         <span class="icon">▶</span> Waiting room
       </a>
       <a class="btn" href="{% url 'reports:quiz_results' quiz.id %}">Results</a>
+      <a class="btn" href="{% url 'quizzes:analytics' quiz.id %}">Analytics</a>
     </div>
   {% endif %}
 </header>
