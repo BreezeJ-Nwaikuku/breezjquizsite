@@ -218,3 +218,69 @@ class WaitingRoomEntry(models.Model):
 
     def __str__(self):
         return f"{self.student.reg_number} waiting for {self.quiz.title}"
+
+
+class BankQuestion(models.Model):
+    """
+    A reusable question template. Lives independently of any quiz.
+    Adding a BankQuestion to a quiz copies its content into a new Question —
+    the quiz question is a snapshot, not a live reference.
+
+    Owner-scoped: each teacher sees only their own bank questions.
+    """
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="bank_questions",
+        limit_choices_to={"role": "teacher"},
+    )
+    text = models.TextField()
+    explanation = models.TextField(blank=True)
+    points = models.PositiveIntegerField(default=1)
+    tags = models.CharField(
+        max_length=255, blank=True,
+        help_text="Comma-separated tags (e.g. 'algebra, equations, term-1')",
+    )
+    is_active = models.BooleanField(
+        default=True,
+        help_text="Inactive questions are hidden from the 'add from bank' picker.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [
+            models.Index(fields=["owner", "is_active"]),
+            models.Index(fields=["owner", "tags"]),
+        ]
+        verbose_name = "bank question"
+        verbose_name_plural = "bank questions"
+
+    def __str__(self):
+        return f"[Bank] {self.text[:60]}"
+
+    @property
+    def correct_choice(self):
+        """The single correct choice for single-answer MC, or None."""
+        return self.choices.filter(is_correct=True).first()
+
+
+class BankChoice(models.Model):
+    """
+    A choice belonging to a BankQuestion. Mirrors Choice, but scoped to the bank.
+    """
+    bank_question = models.ForeignKey(
+        BankQuestion, on_delete=models.CASCADE, related_name="choices",
+    )
+    text = models.CharField(max_length=500)
+    is_correct = models.BooleanField(default=False)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "bank choice"
+        verbose_name_plural = "bank choices"
+
+    def __str__(self):
+        return self.text[:60]

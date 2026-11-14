@@ -14,6 +14,8 @@ from django.conf import settings
 from django.db import models
 
 
+
+
 class AuditAction(models.TextChoices):
     # Auth
     LOGIN_SUCCESS = "auth.login.success", "Login success"
@@ -41,6 +43,12 @@ class AuditAction(models.TextChoices):
     QUESTION_CREATED = "question.created", "Question created"
     QUESTION_UPDATED = "question.updated", "Question updated"
     QUESTION_DELETED = "question.deleted", "Question deleted"
+
+    # Question bank
+    BANK_QUESTION_SAVED = "bank.question_saved", "Question saved to bank"
+    BANK_QUESTION_ADDED_TO_QUIZ = "bank.question_added_to_quiz", "Bank question added to quiz"
+    BANK_QUESTION_DEACTIVATED = "bank.question_deactivated", "Bank question deactivated"
+    BANK_QUESTION_REACTIVATED = "bank.question_reactivated", "Bank question reactivated"
 
     # Assignments
     ASSIGNMENT_CREATED = "assignment.created", "Assignment created"
