@@ -381,3 +381,119 @@ def bank_list(request):
             owner=request.user, is_active=False,
         ).count(),
     })
+
+
+@login_required
+def bank_create(request):
+    """Create a new bank question with choices."""
+    if not request.user.is_teacher and not request.user.is_admin:
+        raise PermissionDenied
+
+    from .forms import BankQuestionForm, BankChoiceFormSet
+
+    if request.method == "POST":
+        form = BankQuestionForm(request.POST)
+        formset = BankChoiceFormSet(request.POST)
+        if form.is_valid() and formset.is_valid():
+            with transaction.atomic():
+                bq = form.save(commit=False)
+                bq.owner = request.user
+                bq.save()
+                formset.instance = bq
+                formset.save()
+            messages.success(request, "Bank question created.")
+            return redirect("quizzes:bank_list")
+    else:
+        form = BankQuestionForm()
+        formset = BankChoiceFormSet()
+
+    return render(request, "teacher/bank_form.html", {
+        "form": form,
+        "formset": formset,
+        "action": "Create",
+    })
+
+
+@login_required
+def bank_edit(request, pk):
+    """Edit an existing bank question owned by the current user."""
+    from .models import BankQuestion
+    from .forms import BankQuestionForm, BankChoiceFormSet
+
+    bq = get_object_or_404(BankQuestion, pk=pk)
+
+    if not (request.user.is_admin or bq.owner_id == request.user.id):
+        raise PermissionDenied
+
+    if request.method == "POST":
+        form = BankQuestionForm(request.POST, instance=bq)
+        formset = BankChoiceFormSet(request.POST, instance=bq)
+        if form.is_valid() and formset.is_valid():
+            with transaction.atomic():
+                form.save()
+                formset.save()
+            messages.success(request, "Bank question updated.")
+            return redirect("quizzes:bank_list")
+    else:
+        form = BankQuestionForm(instance=bq)
+        formset = BankChoiceFormSet(instance=bq)
+
+    return render(request, "teacher/bank_form.html", {
+        "form": form,
+        "formset": formset,
+        "bq": bq,
+        "action": "Edit",
+    })
+
+
+@login_required
+def bank_delete(request, pk):
+    """Delete a bank question. POST-only."""
+    from .models import BankQuestion
+
+    bq = get_object_or_404(BankQuestion, pk=pk)
+
+    if not (request.user.is_admin or bq.owner_id == request.user.id):
+        raise PermissionDenied
+
+    if request.method != "POST":
+        return redirect("quizzes:bank_list")
+
+    # Note: The bank question and its choices cascade-delete.
+    # Quizzes that already copied this question are NOT affected —
+    # they have their own Question + Choice rows that were copies.
+    title = bq.text[:60]
+    bq.delete()
+    messages.success(request, f'Bank question "{title}" deleted.')
+    return redirect("quizzes:bank_list")
+
+
+@login_required
+def bank_save_from_question(request, quiz_pk, question_pk):
+    """
+    Save a quiz question (and its choices) to the current teacher's bank.
+    POST-only. Owner or admin only.
+    """
+    from .models import Question
+    from .services import save_question_to_bank
+
+    quiz = get_object_or_404(Quiz, pk=quiz_pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+
+    if request.method != "POST":
+        return redirect("quizzes:edit", pk=quiz.pk)
+
+    question = get_object_or_404(Question, pk=question_pk, quiz=quiz)
+
+    try:
+        bq = save_question_to_bank(question, owner=request.user)
+        messages.success(
+            request,
+            f'Question saved to your bank: "{bq.text[:60]}" '
+            f'({bq.choices.count()} choices).',
+        )
+    except ValueError as e:
+        messages.error(request, str(e))
+
+    return redirect("quizzes:edit", pk=quiz.pk)

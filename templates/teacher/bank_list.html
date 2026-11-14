@@ -17,7 +17,7 @@
         <a class="btn" href="?inactive=1&q={{ q|urlencode }}{% if tag %}&tag={{ tag|urlencode }}{% endif %}">Show {{ total_inactive }} inactive</a>
       {% endif %}
     {% endif %}
-<a class="btn primary" href="#">+ New bank question (coming soon)</a>
+<a class="btn primary" href="{% url 'quizzes:bank_create' %}">+ New bank question</a>
   </div>
 </div>
 
@@ -81,7 +81,8 @@
             </div>
           </div>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <a class="btn" href="#">Edit (coming soon)</a>
+            <a class="btn" href="{% url 'quizzes:bank_edit' bq.pk %}">Edit</a>
+<form method="post" action="{% url 'quizzes:bank_delete' bq.pk %}" style="display: inline;">
             <form method="post" action="#" style="display: inline;" onsubmit="return false;">
               {% csrf_token %}
               <button class="btn danger" type="submit"
@@ -113,7 +114,8 @@
   {% if q or tag %}
     {% include "includes/empty_state.html" with icon="search" title="No matching questions" message="Try a different search term or clear the filters." %}
   {% else %}
-   {% include "includes/empty_state.html" with icon="quiz" title="Your bank is empty" message="Save questions from any quiz to build your reusable question bank. You can also create questions directly here." cta_label="+ New bank question" cta_url="#" %}
+   {% url 'quizzes:bank_create' as bank_create_url %}
+{% include "includes/empty_state.html" with ... cta_url=bank_create_url %}
   {% endif %}
 {% endif %}
 {% endblock %}

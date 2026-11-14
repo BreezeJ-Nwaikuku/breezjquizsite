@@ -62,3 +62,34 @@ class AssignmentForm(forms.ModelForm):
         if bool(data.get("classroom")) == bool(data.get("student")):
             raise forms.ValidationError("Choose either a classroom OR a student, not both/neither.")
         return data
+
+
+from .models import BankQuestion, BankChoice
+
+
+class BankQuestionForm(forms.ModelForm):
+    class Meta:
+        model = BankQuestion
+        fields = ("text", "explanation", "points", "tags", "is_active")
+        widgets = {
+            "text": forms.Textarea(attrs={"rows": 3, "placeholder": "Type the question…"}),
+            "explanation": forms.Textarea(attrs={"rows": 2, "placeholder": "Optional — shown to students after they answer"}),
+            "tags": forms.TextInput(attrs={"placeholder": "e.g. algebra, term-1, equations"}),
+        }
+
+
+class BankChoiceForm(forms.ModelForm):
+    class Meta:
+        model = BankChoice
+        fields = ("text", "is_correct", "order")
+
+
+BankChoiceFormSet = inlineformset_factory(
+    BankQuestion,
+    BankChoice,
+    form=BankChoiceForm,
+    extra=2,
+    min_num=2,
+    validate_min=True,
+    can_delete=True,
+)

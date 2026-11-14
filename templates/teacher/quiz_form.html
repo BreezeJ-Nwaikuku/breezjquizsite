@@ -4,7 +4,6 @@
 
 {% block content %}
 
-
 <header class="qe-header">
   <div class="qe-header__title">
     <p class="qe-eyebrow">{% if quiz %}Editing quiz{% else %}New quiz{% endif %}</p>
@@ -46,7 +45,6 @@
   {% endif %}
 </header>
 
-
 {% if quiz %}
   <div class="qe-toolbar">
     <form method="post" action="{% url 'quizzes:publish' quiz.id %}" class="qe-toolbar__form">
@@ -56,25 +54,26 @@
         <span class="icon">✓</span> Publish
       </button>
     </form>
+
     <form method="post" action="{% url 'quizzes:unpublish' quiz.id %}" class="inline"
       data-confirm="Unpublish this quiz?"
       data-confirm-detail="Students will no longer be able to start new attempts. Existing attempts are unaffected."
       data-confirm-ok="Unpublish">
-  {% csrf_token %}
-  <button class="btn" type="submit" {% if quiz.status != 'published' %}disabled{% endif %}>Unpublish</button>
-</form>
+      {% csrf_token %}
+      <button class="btn" type="submit" {% if quiz.status != 'published' %}disabled{% endif %}>Unpublish</button>
+    </form>
+
     <form method="post" action="{% url 'quizzes:archive' quiz.id %}" class="inline"
       data-confirm="Archive this quiz?"
       data-confirm-detail="Students will no longer see it. You can unarchive it later from the admin."
       data-confirm-ok="Archive">
-  {% csrf_token %}
-  <button class="btn" type="submit" {% if quiz.status == 'archived' %}disabled{% endif %}>Archive</button>
-  <a class="btn danger" href="{% url 'quizzes:delete' quiz.pk %}">Delete</a>
-</form>
-    
+      {% csrf_token %}
+      <button class="btn" type="submit" {% if quiz.status == 'archived' %}disabled{% endif %}>Archive</button>
+    </form>
+
+    <a class="btn danger" href="{% url 'quizzes:delete' quiz.pk %}">Delete</a>
   </div>
 {% endif %}
-
 
 <div class="qe-layout">
   <section class="qe-card qe-card--form">
@@ -115,9 +114,12 @@
     <section class="qe-card qe-card--questions">
       <div class="qe-card__head">
         <h2 class="qe-card__title">Questions</h2>
-        <a class="btn primary" href="{% url 'quizzes:question_create' quiz.id %}">
-          <span class="icon">＋</span> Add
-        </a>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <a class="btn" href="{% url 'quizzes:bank_list' %}">From bank</a>
+          <a class="btn primary" href="{% url 'quizzes:question_create' quiz.id %}">
+            <span class="icon">＋</span> Add
+          </a>
+        </div>
       </div>
 
       {% if questions %}
@@ -129,8 +131,14 @@
                 <span class="qe-question__pts">{{ q.points }} pt{{ q.points|pluralize }}</span>
               </div>
               <p class="qe-question__text">{{ q.text|truncatechars:160 }}</p>
-              <div class="qe-question__actions">
+              <div class="qe-question__actions" style="display: flex; gap: 0.75rem; align-items: center;">
                 <a class="qe-link" href="{% url 'quizzes:question_edit' quiz.id q.id %}">Edit</a>
+                <form method="post" action="{% url 'quizzes:bank_save_from_question' quiz.id q.id %}" style="display: inline; margin: 0;">
+                  {% csrf_token %}
+                  <button class="link" type="submit" style="background: none; border: 0; padding: 0; cursor: pointer; color: var(--color-primary); font: inherit;" title="Copy this question into your bank">
+                    Save to bank
+                  </button>
+                </form>
               </div>
             </li>
           {% endfor %}

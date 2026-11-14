@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}{{ action }} bank question{% endblock %}
+{% block content %}
+<h1>{{ action }} bank question</h1>
+<p class="muted">
+  Bank questions are reusable. Once saved, you can add this question to any quiz.
+</p>
+
+<form method="post" novalidate>
+  {% csrf_token %}
+  {{ formset.management_form }}
+
+  {% if form.errors or formset.errors or formset.non_form_errors %}
+    <div class="msg error" role="alert">
+      <strong>Fix the errors below.</strong>
+      <ul style="margin: 0.5rem 0 0 1rem;">
+        {% for field, errs in form.errors.items %}
+          {% for e in errs %}<li><strong>{{ field }}:</strong> {{ e }}</li>{% endfor %}
+        {% endfor %}
+        {% for form_errors in formset.errors %}
+          {% for field, errs in form_errors.items %}
+            {% for e in errs %}<li><strong>choice {{ field }}:</strong> {{ e }}</li>{% endfor %}
+          {% endfor %}
+        {% endfor %}
+        {% for e in formset.non_form_errors %}<li>{{ e }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <fieldset class="card">
+    <legend>Question</legend>
+    <p>
+      <label for="{{ form.text.id_for_label }}">Text</label>
+      {{ form.text }}{{ form.text.errors }}
+    </p>
+    <p>
+      <label for="{{ form.explanation.id_for_label }}">Explanation <span class="muted">(optional)</span></label>
+      {{ form.explanation }}{{ form.explanation.errors }}
+    </p>
+    <p>
+      <label for="{{ form.points.id_for_label }}">Points</label>
+      {{ form.points }}{{ form.points.errors }}
+    </p>
+    <p>
+      <label for="{{ form.tags.id_for_label }}">Tags <span class="muted">(comma-separated)</span></label>
+      {{ form.tags }}{{ form.tags.errors }}
+    </p>
+    <p>
+      <label>{{ form.is_active }} Active <span class="muted">(uncheck to hide from the picker)</span></label>
+    </p>
+  </fieldset>
+
+  <fieldset class="card">
+    <legend>Choices <span class="muted">(mark exactly one as correct; minimum 2)</span></legend>
+    {% for f in formset %}
+      <div class="choice-row" style="border-top: 1px solid var(--color-border); padding-top: 0.75rem; margin-top: 0.75rem;">
+        {{ f.id }}
+        <p>
+          <label>Choice text</label>
+          {{ f.text }}{{ f.text.errors }}
+        </p>
+        <p>
+          <label>{{ f.is_correct }} Correct</label>{{ f.is_correct.errors }}
+        </p>
+        <p>
+          <label>Order</label>
+          {{ f.order }}{{ f.order.errors }}
+        </p>
+        {% if formset.can_delete %}
+          <p><label>{{ f.DELETE }} Delete</label></p>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </fieldset>
+
+  <div class="row">
+    <button class="btn primary" type="submit">{{ action }}</button>
+    <a class="btn" href="{% url 'quizzes:bank_list' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
