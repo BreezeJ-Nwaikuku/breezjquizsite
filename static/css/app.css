@@ -2151,3 +2151,21 @@ h1, h2, h3 { line-height: 1.2; }
   font-variant-numeric: tabular-nums;
   min-width: 2em;
 }
+
+/* Item 13 — bank picker modal */
+#bank-picker-modal {
+  max-width: 720px;
+  width: 92vw;
+}
+
+#bank-picker-modal .confirm-modal__inner {
+  animation: confirm-modal-in 0.18s ease-out;
+}
+
+#bank-picker-list label:hover {
+  background: #f8fafc;
+}
+
+#bank-picker-list input[type="checkbox"] {
+  accent-color: var(--color-primary);
+}

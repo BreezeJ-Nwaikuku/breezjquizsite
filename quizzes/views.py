@@ -497,3 +497,113 @@ def bank_save_from_question(request, quiz_pk, question_pk):
         messages.error(request, str(e))
 
     return redirect("quizzes:edit", pk=quiz.pk)
+
+
+@login_required
+def bank_picker_json(request):
+    """
+    Returns JSON list of the current teacher's active bank questions, for
+    the "Add from bank" modal on the quiz edit page.
+
+    Query params:
+        q   — optional search string (filters text and tags)
+
+    Returns:
+        {
+          "questions": [
+            {
+              "id": int,
+              "text": str,
+              "points": int,
+              "tags": str,
+              "choices_count": int,
+              "correct": str,  # text of the correct choice
+            },
+            ...
+          ]
+        }
+    """
+    from .models import BankQuestion
+    from django.http import JsonResponse
+    from django.db.models import Q
+
+    if not request.user.is_teacher and not request.user.is_admin:
+        return JsonResponse({"error": "forbidden"}, status=403)
+
+    qs = BankQuestion.objects.filter(
+        owner=request.user, is_active=True,
+    ).prefetch_related("choices")
+
+    q = request.GET.get("q", "").strip()
+    if q:
+        qs = qs.filter(Q(text__icontains=q) | Q(tags__icontains=q))
+
+    qs = qs.order_by("-updated_at")[:200]  # cap at 200 for safety
+
+    questions = []
+    for bq in qs:
+        correct = bq.choices.filter(is_correct=True).first()
+        questions.append({
+            "id": bq.pk,
+            "text": bq.text,
+            "points": bq.points,
+            "tags": bq.tags,
+            "choices_count": bq.choices.count(),
+            "correct": correct.text if correct else "",
+        })
+
+    return JsonResponse({"questions": questions})
+
+
+
+@login_required
+def bank_add_to_quiz(request, pk):
+    """
+    Bulk-add selected bank questions to a quiz. POST-only.
+
+    POST body:
+        bank_question_ids: repeated int fields (one per selected question)
+
+    All bank questions must belong to the current user. The quiz must
+    belong to the current user (or user is admin).
+    """
+    from .models import BankQuestion
+    from .services import bulk_copy_bank_to_quiz
+
+    quiz = get_object_or_404(Quiz, pk=pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+
+    if request.method != "POST":
+        return redirect("quizzes:edit", pk=quiz.pk)
+
+    ids = request.POST.getlist("bank_question_ids")
+    if not ids:
+        messages.warning(request, "No bank questions selected.")
+        return redirect("quizzes:edit", pk=quiz.pk)
+
+    # Convert to ints, filter to owned questions only
+    try:
+        ids = [int(i) for i in ids]
+    except (ValueError, TypeError):
+        messages.error(request, "Invalid selection.")
+        return redirect("quizzes:edit", pk=quiz.pk)
+
+    bank_questions = list(
+        BankQuestion.objects.filter(pk__in=ids, owner=request.user, is_active=True)
+    )
+    if not bank_questions:
+        messages.warning(request, "None of the selected bank questions were found or active.")
+        return redirect("quizzes:edit", pk=quiz.pk)
+
+    try:
+        created = bulk_copy_bank_to_quiz(bank_questions, quiz, owner=request.user)
+        messages.success(
+            request,
+            f"Added {len(created)} question{'s' if len(created) != 1 else ''} "
+            f"from your bank.",
+        )
+    except Exception as e:
+        messages.error(request, f"Failed to add questions: {e}")
+
+    return redirect("quizzes:edit", pk=quiz.pk)

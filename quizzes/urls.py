@@ -28,4 +28,7 @@ path("<uuid:quiz_pk>/questions/<int:question_pk>/save-to-bank/", views.bank_save
     path("trash/", views.quiz_trash, name="trash"),
     path("<uuid:quiz_pk>/questions/<int:question_pk>/delete/", views.question_delete, name="question_delete"),
     path("<uuid:pk>/analytics/", views.quiz_analytics, name="analytics"),
+
+    path("bank/picker.json", views.bank_picker_json, name="bank_picker_json"),
+    path("<uuid:pk>/add-from-bank/", views.bank_add_to_quiz, name="bank_add_to_quiz"),
 ]
