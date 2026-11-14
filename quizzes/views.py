@@ -8,6 +8,8 @@ from django.utils import timezone
 from .forms import QuizForm, QuestionForm, ChoiceFormSet, AssignmentForm
 from .models import Assignment, Quiz, Question
 
+from django.core.paginator import Paginator
+
 from .services import soft_delete_quiz, restore_quiz, soft_delete_question, restore_question
 
 
@@ -304,4 +306,78 @@ def quiz_analytics(request, pk):
         "total_questions": total_questions,
         "total_correct": total_correct,
         "overall_rate": overall_rate,
+    })
+
+
+@login_required
+def bank_list(request):
+    """
+    Teacher's personal question bank. Lists BankQuestion entries owned by
+    the current user, with search, tag filter, active toggle, and sort.
+    """
+    if not request.user.is_teacher and not request.user.is_admin:
+        raise PermissionDenied
+
+    from .models import BankQuestion
+
+    qs = BankQuestion.objects.filter(owner=request.user).prefetch_related("choices")
+
+    # Filter: active only by default
+    show_inactive = request.GET.get("inactive") == "1"
+    if not show_inactive:
+        qs = qs.filter(is_active=True)
+
+    # Filter: search text or tags
+    q = request.GET.get("q", "").strip()
+    if q:
+        from django.db.models import Q
+        qs = qs.filter(
+            Q(text__icontains=q) |
+            Q(tags__icontains=q) |
+            Q(explanation__icontains=q)
+        )
+
+    # Filter: specific tag
+    tag = request.GET.get("tag", "").strip()
+    if tag:
+        qs = qs.filter(tags__icontains=tag)
+
+    # Sort
+    sort = request.GET.get("sort", "-updated_at")
+    allowed_sorts = {
+        "-updated_at": "-updated_at",
+        "updated_at": "updated_at",
+        "-points": "-points",
+        "text": "text",
+    }
+    qs = qs.order_by(allowed_sorts.get(sort, "-updated_at"))
+
+    # Collect all distinct tags for this user's bank (for the filter sidebar)
+    all_tags = set()
+    for tags_str in BankQuestion.objects.filter(
+        owner=request.user, is_active=True,
+    ).values_list("tags", flat=True):
+        if tags_str:
+            for t in tags_str.split(","):
+                t = t.strip()
+                if t:
+                    all_tags.add(t)
+    all_tags = sorted(all_tags)
+
+    paginator = Paginator(qs, 25)
+    page = paginator.get_page(request.GET.get("page"))
+
+    return render(request, "teacher/bank_list.html", {
+        "page": page,
+        "q": q,
+        "tag": tag,
+        "sort": sort,
+        "show_inactive": show_inactive,
+        "all_tags": all_tags,
+        "total_active": BankQuestion.objects.filter(
+            owner=request.user, is_active=True,
+        ).count(),
+        "total_inactive": BankQuestion.objects.filter(
+            owner=request.user, is_active=False,
+        ).count(),
     })

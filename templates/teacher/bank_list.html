@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Question bank{% endblock %}
+{% block content %}
+<div style="display:flex; align-items:baseline; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+  <div>
+    <h1 style="margin: 0;">Question bank</h1>
+    <p class="muted" style="margin: 0.25rem 0 0;">
+      {{ total_active }} active question{{ total_active|pluralize }}
+      {% if total_inactive %}· {{ total_inactive }} inactive{% endif %}
+    </p>
+  </div>
+  <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+    {% if show_inactive %}
+      <a class="btn" href="?q={{ q|urlencode }}{% if tag %}&tag={{ tag|urlencode }}{% endif %}">Hide inactive</a>
+    {% else %}
+      {% if total_inactive %}
+        <a class="btn" href="?inactive=1&q={{ q|urlencode }}{% if tag %}&tag={{ tag|urlencode }}{% endif %}">Show {{ total_inactive }} inactive</a>
+      {% endif %}
+    {% endif %}
+<a class="btn primary" href="#">+ New bank question (coming soon)</a>
+  </div>
+</div>
+
+{# ---- Filters ---- #}
+<form method="get" class="row" style="gap: 0.5rem; margin-block: 1.5rem; align-items: center;">
+  {% if show_inactive %}<input type="hidden" name="inactive" value="1">{% endif %}
+  <input name="q" value="{{ q }}" placeholder="Search text, tags, or explanation…" style="flex: 1; min-width: 200px; padding: 0.5rem 0.75rem; border: 1px solid var(--color-border); border-radius: 8px; font: inherit;">
+  {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+  <select name="sort" style="padding: 0.5rem 0.75rem; border: 1px solid var(--color-border); border-radius: 8px; font: inherit;">
+    <option value="-updated_at" {% if sort == "-updated_at" %}selected{% endif %}>Newest first</option>
+    <option value="updated_at" {% if sort == "updated_at" %}selected{% endif %}>Oldest first</option>
+    <option value="-points" {% if sort == "-points" %}selected{% endif %}>Most points</option>
+    <option value="text" {% if sort == "text" %}selected{% endif %}>A–Z</option>
+  </select>
+  <button class="btn primary" type="submit">Filter</button>
+  {% if q or tag %}
+    <a class="btn" href="?{% if show_inactive %}inactive=1{% endif %}">Clear</a>
+  {% endif %}
+</form>
+
+{# ---- Tag pills ---- #}
+{% if all_tags %}
+  <div style="margin-bottom: 1.5rem; display: flex; flex-wrap: wrap; gap: 0.4rem;">
+    <span class="muted" style="font-size: 0.85rem; align-self: center;">Filter by tag:</span>
+    {% for t in all_tags %}
+      {% if tag == t %}
+        <a class="tag ok" href="?{% if show_inactive %}inactive=1&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}" style="text-decoration: none;">{{ t }} ×</a>
+      {% else %}
+        <a class="tag" href="?{% if show_inactive %}inactive=1&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}tag={{ t|urlencode }}" style="text-decoration: none; background: #e5e7eb; color: #1e293b; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem;">{{ t }}</a>
+      {% endif %}
+    {% endfor %}
+  </div>
+{% endif %}
+
+{# ---- Results ---- #}
+{% if page %}
+  <div style="display: grid; gap: 0.75rem;">
+    {% for bq in page %}
+      <article class="card" style="padding: 1.25rem 1.5rem; {% if not bq.is_active %}opacity: 0.6;{% endif %}">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
+          <div style="flex: 1; min-width: 200px;">
+            <p style="margin: 0; font-weight: 600; font-size: 1rem;">{{ bq.text }}</p>
+            {% if bq.explanation %}
+              <p class="muted" style="margin: 0.4rem 0 0; font-size: 0.85rem;">{{ bq.explanation }}</p>
+            {% endif %}
+            <div style="margin-top: 0.6rem; display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center;">
+              <span class="tag" style="background: #eef2ff; color: #3730a3; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem;">
+                {{ bq.points }} pt{{ bq.points|pluralize }}
+              </span>
+              <span class="tag" style="background: #f3f4f6; color: #374151; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem;">
+                {{ bq.choices.count }} choice{{ bq.choices.count|pluralize }}
+              </span>
+              {% if bq.tags %}
+                {% for t in bq.tags.split %}
+                  {# split doesn't split by comma; use a custom approach or skip per-tag links in cards #}
+                {% endfor %}
+              {% endif %}
+              {% if not bq.is_active %}
+                <span class="tag bad" style="padding: 2px 8px; border-radius: 4px; font-size: 0.75rem;">Inactive</span>
+              {% endif %}
+            </div>
+          </div>
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <a class="btn" href="#">Edit (coming soon)</a>
+            <form method="post" action="#" style="display: inline;" onsubmit="return false;">
+              {% csrf_token %}
+              <button class="btn danger" type="submit"
+                      data-confirm="Delete this bank question?"
+                      data-confirm-detail="This permanently removes it from your bank. Quizzes that already copied it are unaffected."
+                      data-confirm-danger
+                      data-confirm-ok="Delete">Delete</button>
+            </form>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+
+  {# ---- Pagination ---- #}
+  {% if page.has_other_pages %}
+    <nav class="pager" style="margin-top: 2rem; display: flex; gap: 1rem; justify-content: center; align-items: center;">
+      {% if page.has_previous %}
+        <a class="btn" href="?page={{ page.previous_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if tag %}&tag={{ tag|urlencode }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if show_inactive %}&inactive=1{% endif %}">← Previous</a>
+      {% endif %}
+      <span class="muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}
+        <a class="btn" href="?page={{ page.next_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if tag %}&tag={{ tag|urlencode }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if show_inactive %}&inactive=1{% endif %}">Next →</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+
+{% else %}
+  {% if q or tag %}
+    {% include "includes/empty_state.html" with icon="search" title="No matching questions" message="Try a different search term or clear the filters." %}
+  {% else %}
+   {% include "includes/empty_state.html" with icon="quiz" title="Your bank is empty" message="Save questions from any quiz to build your reusable question bank. You can also create questions directly here." cta_label="+ New bank question" cta_url="#" %}
+  {% endif %}
+{% endif %}
+{% endblock %}
