@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<h1>Audit log</h1>
+<p class="muted">
+  {% if is_admin %}
+    Every action recorded by the system. Filter, search, or click a row for details.
+  {% else %}
+    Activity on your quizzes and your own actions. Other teachers' activity is not shown.
+  {% endif %}
+</p>
+
+<form method="get" class="row" style="gap:8px; margin-block: 1rem;">
+  <input name="q" value="{{ search }}" placeholder="Search target or actor…" style="flex:1; min-width:200px;">
+  <select name="action">
+    <option value="">All actions</option>
+    {% for a in all_actions %}
+      <option value="{{ a }}" {% if a == action_filter %}selected{% endif %}>{{ a }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn primary" type="submit">Filter</button>
+  <a class="btn" href="{% url 'audit:list' %}">Reset</a>
+</form>
+
+{% if page %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th>When</th>
+        <th>Action</th>
+        <th>Actor</th>
+        <th>Target</th>
+        <th>IP</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for entry in page %}
+        <tr>
+          <td style="white-space:nowrap;">{{ entry.created_at|date:"Y-m-d H:i:s" }}</td>
+          <td>
+            <span style="display:inline-block;padding:2px 6px;border-radius:4px;
+              background:#e2e8f0;color:#0f172a;font-size:11px;font-family:monospace;">
+              {{ entry.action }}
+            </span>
+          </td>
+          <td>
+            {% if entry.actor %}
+              {{ entry.actor.reg_number|default:entry.actor.username }}
+              <span class="muted" style="font-size:11px;">({{ entry.actor.role }})</span>
+            {% else %}
+              <em class="muted">— system —</em>
+            {% endif %}
+          </td>
+          <td>
+            <span style="font-family:monospace;font-size:11px;color:#475569;">
+              {{ entry.target_type }}:{{ entry.target_id|truncatechars:12 }}
+            </span>
+            {% if entry.target_repr %}
+              <br><span style="font-size:12px;">{{ entry.target_repr }}</span>
+            {% endif %}
+          </td>
+          <td style="font-size:12px;" class="muted">{{ entry.ip_address|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="empty">No audit entries match.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if page.has_other_pages %}
+    <nav class="pager">
+      {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}&q={{ search }}&action={{ action_filter }}">Prev</a>{% endif %}
+      <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a href="?page={{ page.next_page_number }}&q={{ search }}&action={{ action_filter }}">Next</a>{% endif %}
+    </nav>
+  {% endif %}
+{% else %}
+  <p class="empty">No audit entries yet.</p>
+{% endif %}
+{% endblock %}

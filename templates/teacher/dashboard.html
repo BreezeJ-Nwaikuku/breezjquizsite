@@ -6,6 +6,7 @@
   <a class="btn primary" href="{% url 'quizzes:create' %}">New quiz</a>
  {% if user.is_staff %}
   <a class="btn" href="/admin/classrooms/classroom/add/">New classroom</a>
+   <a class="btn" href="{% url 'audit:list' %}">Audit log</a> 
 {% endif %}
 </div>
 

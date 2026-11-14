@@ -12,4 +12,5 @@ urlpatterns = [
     path("quizzes/", include("quizzes.urls", namespace="quizzes")),
     path("attempts/", include("attempts.urls", namespace="attempts")),
     path("", include("reports.urls", namespace="reports")),
+    path("audit/", include("audit.urls", namespace="audit")),
 ]
