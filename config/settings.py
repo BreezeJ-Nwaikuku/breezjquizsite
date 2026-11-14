@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "quizzes",
     "attempts",
     "reports",
+    "audit",
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
