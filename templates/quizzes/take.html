@@ -38,7 +38,11 @@
   <button class="btn primary" type="submit">Submit &amp; next</button>
 </form>
 
-<form method="post" action="{% url 'attempts:end' attempt.quiz.id %}" onsubmit="return confirm('End attempt now? You cannot resume.');">
+<form method="post" action="{% url 'attempts:end' attempt.quiz.id %}"
+      data-confirm="End attempt now?"
+      data-confirm-detail="Your answers will be submitted as they are. You cannot resume this attempt."
+      data-confirm-danger
+      data-confirm-ok="End attempt">
   {% csrf_token %}
   <button class="btn danger" type="submit">End attempt early</button>
 </form>

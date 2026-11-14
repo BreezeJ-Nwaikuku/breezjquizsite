@@ -97,6 +97,25 @@
     {% block content %}{% endblock %}
   </main>
 
+  <!-- Confirmation modal — one instance, shared across all forms -->
+<dialog id="confirm-modal" class="confirm-modal" aria-labelledby="confirm-title" aria-describedby="confirm-detail">
+  <div class="confirm-modal__inner">
+    <div class="confirm-modal__icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="8" x2="12" y2="12"/>
+        <line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+    </div>
+    <h2 id="confirm-title" class="confirm-modal__title">Are you sure?</h2>
+    <p id="confirm-detail" class="confirm-modal__detail">This action cannot be undone.</p>
+    <div class="confirm-modal__actions">
+      <button type="button" class="btn" data-confirm-cancel>Cancel</button>
+      <button type="button" class="btn primary" data-confirm-ok>Confirm</button>
+    </div>
+  </div>
+</dialog>
+
   <footer class="site-footer">
     <span>School Quiz</span>
     <span class="dot" aria-hidden="true">·</span>
@@ -104,6 +123,7 @@
   </footer>
 
   <script src="{% static 'js/app.js' %}" defer></script>
+<script src="{% static 'js/confirm-modal.js' %}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

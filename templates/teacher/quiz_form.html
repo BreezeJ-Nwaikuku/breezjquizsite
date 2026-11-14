@@ -55,22 +55,22 @@
         <span class="icon">✓</span> Publish
       </button>
     </form>
-    <form method="post" action="{% url 'quizzes:unpublish' quiz.id %}" class="qe-toolbar__form">
-      {% csrf_token %}
-      <button class="btn" type="submit"
-        {% if quiz.status != 'published' %}disabled{% endif %}>
-        Unpublish
-      </button>
-    </form>
-    <form method="post" action="{% url 'quizzes:archive' quiz.id %}" class="qe-toolbar__form">
-      {% csrf_token %}
-      <button class="btn" type="submit"
-        {% if quiz.status == 'archived' %}disabled{% endif %}>
-        Archive
-      </button>
-
-      <a class="btn danger" href="{% url 'quizzes:delete' quiz.pk %}">Delete</a>
-    </form>
+    <form method="post" action="{% url 'quizzes:unpublish' quiz.id %}" class="inline"
+      data-confirm="Unpublish this quiz?"
+      data-confirm-detail="Students will no longer be able to start new attempts. Existing attempts are unaffected."
+      data-confirm-ok="Unpublish">
+  {% csrf_token %}
+  <button class="btn" type="submit" {% if quiz.status != 'published' %}disabled{% endif %}>Unpublish</button>
+</form>
+    <form method="post" action="{% url 'quizzes:archive' quiz.id %}" class="inline"
+      data-confirm="Archive this quiz?"
+      data-confirm-detail="Students will no longer see it. You can unarchive it later from the admin."
+      data-confirm-ok="Archive">
+  {% csrf_token %}
+  <button class="btn" type="submit" {% if quiz.status == 'archived' %}disabled{% endif %}>Archive</button>
+  <a class="btn danger" href="{% url 'quizzes:delete' quiz.pk %}">Delete</a>
+</form>
+    
   </div>
 {% endif %}
 
