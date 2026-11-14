@@ -49,3 +49,16 @@ Do this weekly. Set a recurring reminder.
 For a school, minimum acceptable policy:
 - Copy the latest `backups\daily\quiz_*.dump` to a USB drive every Friday
 - Keep the USB drive in a locked drawer separate from the server
+
+### Question bank
+
+Each teacher has a private question bank. Save a quiz question with one click
+("Save to bank" on any quiz edit page), then reuse it in any future quiz
+("From bank" on quiz edit). Bank questions are per-teacher — no sharing in v1.
+
+**Design note:** adding a bank question to a quiz makes a **snapshot copy**.
+Deleting a bank question does not affect quizzes that already copied it. This
+protects historical student attempts and scores.
+
+See `docs/architecture.md` (Question bank) for the model design and
+`docs/operations.md` (Question bank — operations) for admin tasks.
