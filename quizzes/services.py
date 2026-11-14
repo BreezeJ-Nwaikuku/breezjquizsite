@@ -247,6 +247,10 @@ def compute_question_analytics(quiz):
     return results
 
 
+
+
+
+
 # ====================================================================
 # Question bank: copy functions
 # ====================================================================
@@ -285,164 +289,239 @@ def next_question_order(quiz):
     return (current_max or 0) + 1
 
 
-def save_question_to_bank(question, actor):
-    """
-    Copy a quiz question (with its choices) into the actor's bank.
+# ============================================================================
+# Question bank operations
+# ============================================================================
 
-    Returns the newly created BankQuestion.
+from audit.models import AuditAction
+from audit.services import log as audit_log
 
-    Only the quiz owner or an admin can save. If the question is
-    soft-deleted, saving is allowed (the content is still meaningful)
-    but the returned BankQuestion is marked active by default.
+
+def save_question_to_bank(question, owner):
     """
+    Copy a quiz Question (and all its Choice rows) into the owner's bank.
+
+    Returns the new BankQuestion instance.
+
+    Raises PermissionDenied if the caller is not the quiz owner and not an admin.
+
+    Snapshot semantics: edits to the source quiz question after this call
+    do not affect the bank copy.
+    """
+    from django.core.exceptions import PermissionDenied
+    from django.db import transaction
     from .models import BankQuestion, BankChoice
 
-    quiz = question.quiz
-    if not (actor.is_admin or quiz.owner_id == actor.id):
+    if not (owner.is_admin or question.quiz.owner_id == owner.id):
         raise PermissionDenied(
-            "Only the quiz owner or an admin can save questions to the bank."
+            "Only the quiz owner or an admin can save this question to the bank."
         )
 
-    # The bank owner is whoever takes the action (not the quiz owner —
-    # because an admin might save a question from someone else's quiz
-    # into their own bank).
-    bank_owner = actor
-
     with transaction.atomic():
-        bank_q = BankQuestion.objects.create(
-            owner=bank_owner,
+        bq = BankQuestion.objects.create(
+            owner=owner,
             text=question.text,
             explanation=question.explanation,
             points=question.points,
-            tags="",  # teacher can add tags after
+            tags="",
+            is_active=True,
         )
-        for choice in question.choices.all().order_by("order", "id"):
+        for choice in question.choices.all():
             BankChoice.objects.create(
-                bank_question=bank_q,
+                bank_question=bq,
                 text=choice.text,
                 is_correct=choice.is_correct,
                 order=choice.order,
             )
 
-        audit_log(
-            action="bank.question_saved",  # see note below
-            target_type="quizzes.BankQuestion",
-            target_id=bank_q.pk,
-            target_repr=bank_q.text[:120],
-            metadata={
-                "source_quiz_id": str(quiz.pk),
-                "source_question_id": question.pk,
-                "choice_count": question.choices.count(),
-            },
-            actor=actor,
-        )
+    audit_log(
+        action=AuditAction.BANK_QUESTION_SAVED,
+        target_type="quizzes.BankQuestion",
+        target_id=bq.pk,
+        target_repr=bq.text[:120],
+        metadata={
+            "source_quiz_id": str(question.quiz_id),
+            "source_question_id": question.pk,
+            "choices_copied": bq.choices.count(),
+        },
+        actor=owner,
+    )
 
-    return bank_q
+    return bq
 
 
-def add_bank_question_to_quiz(bank_q, quiz, actor):
+def copy_bank_to_question(bank_question, quiz, owner, order=None):
     """
-    Copy a bank question (with its choices) into a quiz as a new Question.
+    Copy a BankQuestion (and its BankChoice rows) into a quiz as a new Question.
 
-    Returns the newly created Question.
+    Returns the new Question instance.
 
-    Only the quiz owner or an admin can add. The bank question must be
-    active (is_active=True). Copying a bank question leaves the bank
-    question unchanged.
+    `order` — if None, appends to the end (max_order + 1).
+              If provided, uses the given value (caller must ensure no conflict).
+
+    Raises PermissionDenied if the caller doesn't own the bank question or quiz.
     """
+    from django.core.exceptions import PermissionDenied
+    from django.db import transaction
+    from django.db.models import Max
     from .models import Question, Choice
 
-    if not (actor.is_admin or quiz.owner_id == actor.id):
-        raise PermissionDenied(
-            "Only the quiz owner or an admin can add questions to this quiz."
-        )
-    if not bank_q.is_active:
-        raise PermissionDenied("This bank question is inactive and cannot be added.")
+    if not (owner.is_admin or bank_question.owner_id == owner.id):
+        raise PermissionDenied("You don't own this bank question.")
+
+    if not (owner.is_admin or quiz.owner_id == owner.id):
+        raise PermissionDenied("You don't own this quiz.")
 
     with transaction.atomic():
-        new_q = Question.objects.create(
+        if order is None:
+            current_max = Question.objects.filter(quiz=quiz).aggregate(
+                m=Max("order"),
+            )["m"]
+            order = (current_max or 0) + 1
+
+        q = Question.objects.create(
             quiz=quiz,
-            text=bank_q.text,
-            explanation=bank_q.explanation,
-            points=bank_q.points,
-            order=next_question_order(quiz),
+            text=bank_question.text,
+            explanation=bank_question.explanation,
+            points=bank_question.points,
+            order=order,
         )
-        for bank_choice in bank_q.choices.all().order_by("order", "id"):
+        for bc in bank_question.choices.all():
             Choice.objects.create(
-                question=new_q,
-                text=bank_choice.text,
-                is_correct=bank_choice.is_correct,
-                order=bank_choice.order,
+                question=q,
+                text=bc.text,
+                is_correct=bc.is_correct,
+                order=bc.order,
             )
 
-        audit_log(
-            action="bank.question_added_to_quiz",
-            target_type="quizzes.Question",
-            target_id=new_q.pk,
-            target_repr=new_q.text[:120],
-            metadata={
-                "bank_question_id": bank_q.pk,
-                "quiz_id": str(quiz.pk),
-                "choice_count": bank_q.choices.count(),
-            },
-            actor=actor,
-        )
+    audit_log(
+        action=AuditAction.BANK_QUESTION_ADDED_TO_QUIZ,
+        target_type="quizzes.Question",
+        target_id=q.pk,
+        target_repr=q.text[:120],
+        metadata={
+            "bank_question_id": bank_question.pk,
+            "quiz_id": str(quiz.pk),
+            "order": order,
+            "choices_copied": q.choices.count(),
+        },
+        actor=owner,
+    )
 
-    return new_q
+    return q
 
 
-def deactivate_bank_question(bank_q, actor):
+def bulk_copy_bank_to_quiz(bank_questions, quiz, owner, start_order=None):
     """
-    Soft-delete a bank question. The row remains in the DB but is
-    hidden from the picker and marked inactive.
+    Copy multiple BankQuestions into a quiz in one transaction.
 
-    Reversible: set is_active=True to reactivate.
+    Returns a list of created Question instances.
+
+    `start_order` — if None, appends to the end. If provided, assigns
+                    sequential orders starting at start_order.
+
+    Raises PermissionDenied on the first unauthorized access.
     """
-    from .models import BankQuestion
+    from django.core.exceptions import PermissionDenied
+    from django.db import transaction
+    from django.db.models import Max
+    from .models import Question
 
-    if not (actor.is_admin or bank_q.owner_id == actor.id):
-        raise PermissionDenied(
-            "Only the bank question owner or an admin can deactivate this question."
-        )
+    for bq in bank_questions:
+        if not (owner.is_admin or bq.owner_id == owner.id):
+            raise PermissionDenied(
+                f"You don't own bank question '{bq.text[:50]}'."
+            )
 
-    if not bank_q.is_active:
-        return  # already deactivated, no-op
+    if not (owner.is_admin or quiz.owner_id == owner.id):
+        raise PermissionDenied("You don't own this quiz.")
 
     with transaction.atomic():
-        bank_q.is_active = False
-        bank_q.save(update_fields=["is_active", "updated_at"])
+        if start_order is None:
+            current_max = Question.objects.filter(quiz=quiz).aggregate(
+                m=Max("order"),
+            )["m"]
+            next_order = (current_max or 0) + 1
+        else:
+            next_order = start_order
 
-        audit_log(
-            action="bank.question_deactivated",
-            target_type="quizzes.BankQuestion",
-            target_id=bank_q.pk,
-            target_repr=bank_q.text[:120],
-            metadata={},
-            actor=actor,
-        )
+        created = []
+        for bq in bank_questions:
+            q = copy_bank_to_question(bq, quiz, owner, order=next_order)
+            created.append(q)
+            next_order += 1
+
+    return created
 
 
-def reactivate_bank_question(bank_q, actor):
-    """Undo a soft delete. Symmetric with deactivate_bank_question."""
-    from .models import BankQuestion
+def deactivate_bank_question(bank_question, owner):
+    """Soft-deactivate a bank question. It won't appear in the picker."""
+    from django.core.exceptions import PermissionDenied
 
-    if not (actor.is_admin or bank_q.owner_id == actor.id):
-        raise PermissionDenied(
-            "Only the bank question owner or an admin can reactivate this question."
-        )
+    if not (owner.is_admin or bank_question.owner_id == owner.id):
+        raise PermissionDenied("You don't own this bank question.")
 
-    if bank_q.is_active:
+    if not bank_question.is_active:
+        return  # already inactive
+
+    bank_question.is_active = False
+    bank_question.save(update_fields=["is_active", "updated_at"])
+
+    audit_log(
+        action=AuditAction.BANK_QUESTION_DEACTIVATED,
+        target_type="quizzes.BankQuestion",
+        target_id=bank_question.pk,
+        target_repr=bank_question.text[:120],
+        metadata={},
+        actor=owner,
+    )
+
+
+def reactivate_bank_question(bank_question, owner):
+    """Reverse of deactivate_bank_question."""
+    from django.core.exceptions import PermissionDenied
+
+    if not (owner.is_admin or bank_question.owner_id == owner.id):
+        raise PermissionDenied("You don't own this bank question.")
+
+    if bank_question.is_active:
         return
 
-    with transaction.atomic():
-        bank_q.is_active = True
-        bank_q.save(update_fields=["is_active", "updated_at"])
+    bank_question.is_active = True
+    bank_question.save(update_fields=["is_active", "updated_at"])
 
-        audit_log(
-            action="bank.question_reactivated",
-            target_type="quizzes.BankQuestion",
-            target_id=bank_q.pk,
-            target_repr=bank_q.text[:120],
-            metadata={},
-            actor=actor,
-        )
+    audit_log(
+        action=AuditAction.BANK_QUESTION_REACTIVATED,
+        target_type="quizzes.BankQuestion",
+        target_id=bank_question.pk,
+        target_repr=bank_question.text[:120],
+        metadata={},
+        actor=owner,
+    )
+
+
+def search_bank_questions(owner, query="", tags="", active_only=True):
+    """
+    Search the given owner's bank questions.
+
+    `query` — substring match on question text (case-insensitive).
+    `tags`  — comma-separated list of tags. Question must contain ALL tags
+              (AND search). Empty string means no tag filter.
+    `active_only` — if True, only return active questions.
+    """
+    from django.db.models import Q
+    from .models import BankQuestion
+
+    qs = BankQuestion.objects.filter(owner=owner)
+
+    if active_only:
+        qs = qs.filter(is_active=True)
+
+    if query:
+        qs = qs.filter(Q(text__icontains=query) | Q(explanation__icontains=query))
+
+    if tags:
+        for tag in [t.strip() for t in tags.split(",") if t.strip()]:
+            qs = qs.filter(tags__icontains=tag)
+
+    return qs.order_by("-updated_at")
