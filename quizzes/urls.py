@@ -17,4 +17,9 @@ urlpatterns = [
     path("<uuid:quiz_pk>/questions/new/", views.question_create, name="question_create"),
     path("<uuid:quiz_pk>/questions/<int:question_pk>/edit/", views.question_edit, name="question_edit"),
     path("<uuid:pk>/assign/<uuid:assignment_pk>/delete/", views.quiz_unassign, name="unassign"),
+
+    path("<uuid:pk>/delete/", views.quiz_delete, name="delete"),
+    path("<uuid:pk>/restore/", views.quiz_restore, name="restore"),
+    path("trash/", views.quiz_trash, name="trash"),
+    path("<uuid:quiz_pk>/questions/<int:question_pk>/delete/", views.question_delete, name="question_delete"),
 ]

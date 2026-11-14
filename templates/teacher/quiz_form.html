@@ -68,6 +68,8 @@
         {% if quiz.status == 'archived' %}disabled{% endif %}>
         Archive
       </button>
+
+      <a class="btn danger" href="{% url 'quizzes:delete' quiz.pk %}">Delete</a>
     </form>
   </div>
 {% endif %}

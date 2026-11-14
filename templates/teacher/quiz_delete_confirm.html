@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Delete "{{ quiz.title }}"{% endblock %}
+{% block content %}
+<div class="card narrow" style="max-width:520px;margin:2rem auto;text-align:center;">
+  <h1>Delete "{{ quiz.title }}"?</h1>
+  <p class="muted">
+    The quiz, its questions, and its assignments will be moved to Trash.
+    You can restore it within <strong>30 days</strong>.
+  </p>
+  <p class="muted" style="font-size:0.9rem;">
+    Student attempts and scores are <strong>kept</strong> and remain visible in reports.
+  </p>
+  <form method="post" style="display:flex;gap:.75rem;justify-content:center;">
+    {% csrf_token %}
+    <button class="btn danger" type="submit">Move to trash</button>
+    <a class="btn" href="{% url 'quizzes:edit' quiz.pk %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

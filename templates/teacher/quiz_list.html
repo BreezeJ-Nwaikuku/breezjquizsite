@@ -2,7 +2,10 @@
 {% block title %}Quizzes{% endblock %}
 {% block content %}
 <h1>Quizzes</h1>
-<p><a class="btn primary" href="{% url 'quizzes:create' %}">New quiz</a></p>
+<p>
+  <a class="btn primary" href="{% url 'quizzes:create' %}">New quiz</a>
+  <a class="btn" href="{% url 'quizzes:trash' %}">Trash</a>
+</p>
 <table class="table">
   <thead><tr><th>Title</th><th>Owner</th><th>Status</th><th></th></tr></thead>
   <tbody>

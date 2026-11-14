@@ -5,7 +5,19 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
+from django.db.models import Manager
 
+
+class AliveManager(Manager):
+    """Manager that excludes soft-deleted rows by default."""
+    def get_queryset(self):
+        return super().get_queryset().filter(deleted_at__isnull=True)
+
+
+class AllObjectsManager(Manager):
+    """Manager that includes everything, including soft-deleted rows."""
+    def get_queryset(self):
+        return super().get_queryset()
 
 class Quiz(models.Model):
     class Status(models.TextChoices):
@@ -47,6 +59,12 @@ class Quiz(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     published_at = models.DateTimeField(null=True, blank=True)
+
+    deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)
+
+    # Managers
+    objects = AliveManager()
+    all_objects = AllObjectsManager()
 
     class Meta:
         ordering = ["-created_at"]
@@ -104,9 +122,20 @@ class Question(models.Model):
     order = models.PositiveIntegerField(default=0)
     explanation = models.TextField(blank=True)
 
+    deleted_at = models.DateTimeField(null=True, blank=True, db_index=True)
+
+    objects = AliveManager()
+    all_objects = AllObjectsManager()
+
     class Meta:
         ordering = ["order", "id"]
-        unique_together = [("quiz", "order")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["quiz", "order"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="uniq_active_question_order_per_quiz",
+            ),
+        ]
 
     def __str__(self):
         return f"Q{self.order}: {self.text[:50]}"

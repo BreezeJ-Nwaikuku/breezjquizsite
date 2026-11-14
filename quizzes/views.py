@@ -8,6 +8,9 @@ from django.utils import timezone
 from .forms import QuizForm, QuestionForm, ChoiceFormSet, AssignmentForm
 from .models import Assignment, Quiz, Question
 
+from .services import soft_delete_quiz, restore_quiz, soft_delete_question, restore_question
+
+
 
 def _owns_or_admin(user, quiz):
     return user.is_admin or quiz.owner_id == user.id
@@ -144,6 +147,65 @@ def quiz_archive(request, pk):
     if request.method == "POST":
         quiz.status = Quiz.Status.ARCHIVED
         quiz.save(update_fields=["status"])
+    return redirect("quizzes:edit", pk=quiz.pk)
+
+
+
+@login_required
+def quiz_delete(request, pk):
+    """Soft-delete a quiz. Moves to trash."""
+    quiz = get_object_or_404(Quiz.all_objects, pk=pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+    if request.method == "POST":
+        soft_delete_quiz(quiz, request.user)
+        messages.success(
+            request,
+            f'"{quiz.title}" moved to trash. You can restore it from the Trash page within 30 days.',
+        )
+        return redirect("quizzes:list")
+    return render(request, "teacher/quiz_delete_confirm.html", {"quiz": quiz})
+
+
+@login_required
+def quiz_restore(request, pk):
+    """Restore a soft-deleted quiz from trash."""
+    quiz = get_object_or_404(Quiz.all_objects, pk=pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+    if request.method == "POST":
+        restore_quiz(quiz, request.user)
+        messages.success(request, f'"{quiz.title}" restored.')
+        return redirect("quizzes:trash")
+    return redirect("quizzes:trash")
+
+
+@login_required
+def quiz_trash(request):
+    """List soft-deleted quizzes owned by the current user (or all, for admin)."""
+    if request.user.is_admin:
+        qs = Quiz.all_objects.filter(deleted_at__isnull=False).order_by("-deleted_at")
+    elif request.user.is_teacher:
+        qs = Quiz.all_objects.filter(
+            owner=request.user, deleted_at__isnull=False,
+        ).order_by("-deleted_at")
+    else:
+        raise PermissionDenied
+
+    return render(request, "teacher/quiz_trash.html", {"quizzes": qs})
+
+
+@login_required
+def question_delete(request, quiz_pk, question_pk):
+    """Soft-delete a single question."""
+    quiz = get_object_or_404(Quiz, pk=quiz_pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+    question = get_object_or_404(Question.all_objects, pk=question_pk, quiz=quiz)
+    if request.method == "POST":
+        soft_delete_question(question, request.user)
+        messages.success(request, "Question moved to trash.")
+        return redirect("quizzes:edit", pk=quiz.pk)
     return redirect("quizzes:edit", pk=quiz.pk)
 
 

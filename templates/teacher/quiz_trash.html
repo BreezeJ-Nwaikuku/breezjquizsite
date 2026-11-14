@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Trash{% endblock %}
+{% block content %}
+<h1>Trash</h1>
+<p class="muted">
+  Soft-deleted quizzes are kept here for 30 days. Restore them to make them live again,
+  or wait for automatic cleanup.
+</p>
+
+{% if quizzes %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Quiz</th><th>Deleted</th><th>Days left</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for q in quizzes %}
+        <tr>
+          <td>{{ q.title }}</td>
+          <td>{{ q.deleted_at|date:"Y-m-d H:i" }}</td>
+          <td>
+            {# Compute days left in template — Django has no built-in but we can do it loosely #}
+            {{ q.deleted_at|timesince }} ago
+          </td>
+          <td>
+            <form method="post" action="{% url 'quizzes:restore' q.pk %}" style="display:inline;">
+              {% csrf_token %}
+              <button class="btn primary" type="submit">Restore</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="empty">Trash is empty.</p>
+{% endif %}
+
+<p style="margin-top:2rem;"><a href="{% url 'quizzes:list' %}">← Back to quizzes</a></p>
+{% endblock %}
