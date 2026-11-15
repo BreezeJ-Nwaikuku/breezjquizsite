@@ -231,3 +231,114 @@ def check_and_recover(attempt, aq):
     )
 
     return ("recovered", new_deadline)
+
+
+def compute_time_analytics(attempt):
+    """
+    Compute per-question time analytics for a completed attempt.
+
+    Returns a dict:
+        {
+            "total_seconds": int,
+            "avg_seconds": float | None,
+            "per_question": [
+                {
+                    "position": int,
+                    "text": str,
+                    "seconds_spent": float,
+                    "allowed_seconds": int,
+                    "over_time": bool,      # exceeded the allowed time
+                    "rushed": bool,         # answered in < 3 seconds
+                    "unanswered": bool,     # no answer recorded
+                    "percent_of_budget": float,  # seconds_spent / allowed_seconds
+                },
+                ...
+            ],
+            "slowest_position": int | None,
+            "slowest_seconds": float | None,
+            "pacing_label": str,   # "Adequately paced" / "Rushed" / "Struggled" / "Mixed"
+        }
+    """
+    from .models import AttemptQuestion, Answer
+    from quizzes.models import Quiz
+
+    quiz = attempt.quiz
+    allowed = quiz.question_time_seconds
+
+    aqs = attempt.questions.select_related("question").order_by("position")
+
+    per_question = []
+    total = 0.0
+    seconds_list = []
+    over_time_count = 0
+    rushed_count = 0
+    unanswered_count = 0
+
+    for aq in aqs:
+        secs = 0.0
+        over_time = False
+        rushed = False
+        unanswered = aq.answered_at is None
+
+        if aq.started_at and aq.answered_at:
+            secs = (aq.answered_at - aq.started_at).total_seconds()
+            # If it's negative (clock skew), treat as 0
+            secs = max(0.0, secs)
+            total += secs
+            seconds_list.append(secs)
+            # More than allowed + 1s tolerance = timer expired
+            over_time = secs > allowed + 1
+            # Very fast answer (< 3s) = rushed
+            rushed = secs < 3
+
+            if over_time:
+                over_time_count += 1
+            if rushed:
+                rushed_count += 1
+
+        if unanswered:
+            unanswered_count += 1
+
+        per_question.append({
+            "position": aq.position + 1,  # 1-indexed for display
+            "text": aq.question.text if aq.question else "",
+            "seconds_spent": round(secs, 1),
+            "allowed_seconds": allowed,
+            "over_time": over_time,
+            "rushed": rushed,
+            "unanswered": unanswered,
+            "percent_of_budget": min(100.0, (secs / allowed) * 100) if allowed else 0,
+        })
+
+    avg = (total / len(seconds_list)) if seconds_list else None
+
+    # Identify slowest question (excluding unanswered)
+    slowest = max(
+        (q for q in per_question if not q["unanswered"]),
+        key=lambda q: q["seconds_spent"],
+        default=None,
+    )
+    slowest_position = slowest["position"] if slowest else None
+    slowest_seconds = slowest["seconds_spent"] if slowest else None
+
+    # Pacing label
+    total_answered = len(seconds_list)
+    if total_answered == 0:
+        pacing_label = "Not taken"
+    elif over_time_count >= total_answered * 0.4:
+        pacing_label = "Struggled with the timer"
+    elif rushed_count >= total_answered * 0.5:
+        pacing_label = "Rushed"
+    elif over_time_count == 0 and rushed_count == 0:
+        pacing_label = "Adequately paced"
+    else:
+        pacing_label = "Mixed pace"
+
+    return {
+        "total_seconds": int(total),
+        "avg_seconds": round(avg, 1) if avg is not None else None,
+        "per_question": per_question,
+        "slowest_position": slowest_position,
+        "slowest_seconds": slowest_seconds,
+        "pacing_label": pacing_label,
+    }

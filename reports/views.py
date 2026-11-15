@@ -51,6 +51,7 @@ def _teacher_dashboard(request):
         "quizzes": quizzes, "classrooms": classrooms, "recent": recent,
     })
 
+from attempts.services import compute_time_analytics
 
 @login_required
 def result(request, attempt_id):
@@ -82,8 +83,10 @@ def result(request, attempt_id):
                 chosen = None
             details.append({"aq": aq, "correct": correct, "chosen": chosen})
 
+    time_analytics = compute_time_analytics(attempt)
+
     return render(request, "quizzes/result.html", {
-        "attempt": attempt, "details": details, "can_reveal": can_reveal,
+        "attempt": attempt, "details": details, "can_reveal": can_reveal, "time_analytics": time_analytics,
     })
 
 

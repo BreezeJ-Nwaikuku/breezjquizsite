@@ -66,6 +66,70 @@
   </div>
 </section>
 
+{% if time_analytics and time_analytics.per_question %}
+  <section class="card time-analytics-section" style="margin-block: 1.5rem;">
+    <h2 style="margin-top: 0;">⏱ Time review</h2>
+
+    <div style="display:flex; gap:1.5rem; flex-wrap:wrap; margin-bottom:1rem;">
+      <div>
+        <div class="muted" style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.08em;">Total time</div>
+        <div style="font-size:1.5rem; font-weight:700;">{{ time_analytics.total_seconds }}s</div>
+      </div>
+      {% if time_analytics.avg_seconds %}
+        <div>
+          <div class="muted" style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.08em;">Average per question</div>
+          <div style="font-size:1.5rem; font-weight:700;">{{ time_analytics.avg_seconds }}s</div>
+        </div>
+      {% endif %}
+      <div>
+        <div class="muted" style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.08em;">Pacing</div>
+        <div style="font-size:1.05rem; font-weight:600;
+          {% if time_analytics.pacing_label == 'Adequately paced' %}color:#16a34a;
+          {% elif time_analytics.pacing_label == 'Rushed' %}color:#d97706;
+          {% elif time_analytics.pacing_label == 'Struggled with the timer' %}color:#dc2626;
+          {% else %}color:#334155;{% endif %}">
+          {{ time_analytics.pacing_label }}
+        </div>
+      </div>
+    </div>
+
+    {% if time_analytics.slowest_position %}
+      <p class="muted" style="margin: 0 0 0.75rem; font-size: 0.9rem;">
+        You spent the most time on <strong>Q{{ time_analytics.slowest_position }}</strong>
+        ({{ time_analytics.slowest_seconds }}s).
+      </p>
+    {% endif %}
+
+    <div class="time-bars">
+      {% for q in time_analytics.per_question %}
+        <div class="time-bar-row">
+          <div class="time-bar-label">Q{{ q.position }}</div>
+          <div class="time-bar-wrap"
+               title="{{ q.seconds_spent }}s of {{ q.allowed_seconds }}s
+                 {% if q.over_time %} (over the time limit){% endif %}
+                 {% if q.rushed %} (very fast){% endif %}
+                 {% if q.unanswered %} (unanswered){% endif %}">
+            <div class="time-bar
+              {% if q.unanswered %}time-bar--unanswered
+              {% elif q.over_time %}time-bar--over
+              {% elif q.rushed %}time-bar--rushed
+              {% else %}time-bar--normal{% endif %}"
+              style="width: {{ q.percent_of_budget|floatformat:0 }}%;"></div>
+          </div>
+          <div class="time-bar-value">
+            {% if q.unanswered %}
+              <span class="muted">skipped</span>
+            {% else %}
+              {{ q.seconds_spent|floatformat:0 }}s
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
+
 {% if can_reveal and details %}
   <section class="review-section">
     <div class="review-header">

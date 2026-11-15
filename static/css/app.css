@@ -2173,3 +2173,51 @@ h1, h2, h3 { line-height: 1.2; }
 .bank-picker-checkbox {
   accent-color: var(--color-primary);
 }
+
+
+/* ---- Time review bars ---- */
+.time-analytics-section { padding: 1.25rem 1.5rem; }
+
+.time-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.time-bar-row {
+  display: grid;
+  grid-template-columns: 40px 1fr 60px;
+  gap: 0.6rem;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.time-bar-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.time-bar-wrap {
+  height: 10px;
+  background: #e5e7eb;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.time-bar {
+  height: 100%;
+  border-radius: 5px;
+  transition: width 0.3s ease;
+}
+
+.time-bar--normal    { background: #16a34a; }
+.time-bar--rushed    { background: #d97706; }
+.time-bar--over      { background: #dc2626; }
+.time-bar--unanswered { background: #94a3b8; width: 100% !important; opacity: 0.4; }
+
+.time-bar-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+}
