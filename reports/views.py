@@ -26,19 +26,32 @@ def dashboard(request):
 
 
 def _student_dashboard(request):
-    visible = quizzes_visible_to_student(request.user)
+    from attempts.services import quizzes_visible_to_student
+    from .services import get_student_dashboard_stats
+
+    stats = get_student_dashboard_stats(request.user)
+
+    visible = quizzes_visible_to_student(request.user).prefetch_related("assignments")
     in_progress = Attempt.objects.filter(
         student=request.user, status=Attempt.Status.IN_PROGRESS,
     ).select_related("quiz")
     past = Attempt.objects.filter(
         student=request.user,
     ).exclude(status=Attempt.Status.IN_PROGRESS).select_related("quiz").order_by("-finished_at")[:20]
+
     return render(request, "student/dashboard.html", {
-        "quizzes": visible, "in_progress": in_progress, "past": past,
+        "stats": stats,
+        "quizzes": visible,
+        "in_progress": in_progress,
+        "past": past,
     })
 
 
 def _teacher_dashboard(request):
+    from .services import get_teacher_dashboard_stats
+
+    stats = get_teacher_dashboard_stats(request.user)
+
     quizzes = Quiz.objects.filter(owner=request.user).annotate(
         attempt_count=Count("attempts"),
         avg_score=Avg("attempts__score"),
@@ -47,8 +60,12 @@ def _teacher_dashboard(request):
     recent = Attempt.objects.filter(quiz__owner=request.user).select_related(
         "student", "quiz",
     ).order_by("-started_at")[:20]
+
     return render(request, "teacher/dashboard.html", {
-        "quizzes": quizzes, "classrooms": classrooms, "recent": recent,
+        "stats": stats,
+        "quizzes": quizzes,
+        "classrooms": classrooms,
+        "recent": recent,
     })
 
 from attempts.services import compute_time_analytics

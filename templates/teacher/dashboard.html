@@ -1,17 +1,73 @@
 {% extends "base.html" %}
 {% block title %}Teacher dashboard{% endblock %}
 {% block content %}
-<h1>Teacher dashboard</h1>
-<div class="row">
-  <a class="btn primary" href="{% url 'quizzes:create' %}">New quiz</a>
- {% if user.is_staff %}
-  <a class="btn" href="/admin/classrooms/classroom/add/">New classroom</a>
-   <a class="btn" href="{% url 'audit:list' %}">Audit log</a> 
-{% endif %}
+<div style="display:flex; align-items:baseline; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-bottom:1rem;">
+  <h1 style="margin:0;">Teacher dashboard</h1>
 </div>
 
+{# ---- Quick actions ---- #}
+<div class="row" style="gap:0.5rem; margin-bottom:1.5rem;">
+  <a class="btn primary" href="{% url 'quizzes:create' %}">+ New quiz</a>
+  <a class="btn" href="{% url 'audit:list' %}">Audit log</a>
+  <a class="btn" href="{% url 'quizzes:bank_list' %}">Question bank</a>
+</div>
+
+{# ---- Stats cards ---- #}
+<div class="stat-grid">
+  <div class="stat-card {% if stats.live_quizzes %}stat-card--active{% endif %}">
+    <div class="stat-card__label">Live quizzes</div>
+    <div class="stat-card__value">{{ stats.live_quizzes }}</div>
+    <div class="stat-card__sub">
+      {% if stats.live_quizzes %}in progress now{% else %}nothing live{% endif %}
+    </div>
+  </div>
+
+  <div class="stat-card {% if stats.attempts_today %}stat-card--active{% endif %}">
+    <div class="stat-card__label">Attempts today</div>
+    <div class="stat-card__value">{{ stats.attempts_today }}</div>
+    <div class="stat-card__sub">
+      {% if stats.attempts_today %}{{ stats.completed_today }} completed{% else %}no activity yet{% endif %}
+    </div>
+  </div>
+
+  <div class="stat-card {% if stats.in_progress_count %}stat-card--warn{% endif %}">
+    <div class="stat-card__label">In progress</div>
+    <div class="stat-card__value">{{ stats.in_progress_count }}</div>
+    <div class="stat-card__sub">
+      {% if stats.in_progress_count %}students are working{% else %}all done{% endif %}
+    </div>
+  </div>
+
+  <div class="stat-card {% if stats.struggling_count %}stat-card--danger{% endif %}">
+    <div class="stat-card__label">Struggling students</div>
+    <div class="stat-card__value">{{ stats.struggling_count }}</div>
+    <div class="stat-card__sub">
+      {% if stats.struggling_count %}below 50% average{% else %}everyone is on track{% endif %}
+    </div>
+  </div>
+</div>
+
+{# ---- Struggling students detail ---- #}
+{% if stats.struggling_top3 %}
+  <section class="card" style="border-left: 4px solid #dc2626;">
+    <h2 style="margin-top:0;">Students to check on</h2>
+    <ul class="list">
+      {% for s in stats.struggling_top3 %}
+        <li>
+          <strong>{{ s.reg_number|default:s.username }}</strong>
+          <span class="muted">· {{ s.avg_pct }}% average</span>
+        </li>
+      {% endfor %}
+    </ul>
+    {% if stats.struggling_count > 3 %}
+      <p class="muted" style="margin:0.5rem 0 0;">...and {{ stats.struggling_count|add:"-3" }} more below 50%.</p>
+    {% endif %}
+  </section>
+{% endif %}
+
+{# ---- Your quizzes ---- #}
 <section class="card">
-  <h2>Your quizzes</h2>
+  <h2 style="margin-top:0;">Your quizzes</h2>
   {% if quizzes %}
     <table class="table">
       <thead>
@@ -28,7 +84,8 @@
             <td>
               <a href="{% url 'quizzes:edit' q.id %}">Edit</a> ·
               <a href="{% url 'quizzes:waiting_room_admin' q.id %}">Room</a> ·
-              <a href="{% url 'reports:quiz_results' q.id %}">Results</a>
+              <a href="{% url 'reports:quiz_results' q.id %}">Results</a> ·
+              <a href="{% url 'quizzes:analytics' q.id %}">Analytics</a>
             </td>
           </tr>
         {% endfor %}
@@ -36,12 +93,13 @@
     </table>
   {% else %}
     {% url 'quizzes:create' as create_url %}
-{% include "includes/empty_state.html" with icon="quiz" title="No quizzes yet" message="Create your first quiz to start assigning it to your students." cta_label="Create a quiz" cta_url=create_url %}
+    {% include "includes/empty_state.html" with icon="quiz" title="No quizzes yet" message="Create your first quiz to start assigning it to your students." cta_label="Create a quiz" cta_url=create_url %}
   {% endif %}
 </section>
 
+{# ---- Recent attempts ---- #}
 <section class="card">
-  <h2>Recent attempts</h2>
+  <h2 style="margin-top:0;">Recent attempts</h2>
   {% if recent %}
     <table class="table">
       <thead><tr><th>Student</th><th>Quiz</th><th>Status</th><th>Score</th><th></th></tr></thead>
@@ -51,16 +109,14 @@
             <td>{{ a.student.reg_number|default:a.student.username }}</td>
             <td>{{ a.quiz.title }}</td>
             <td>{{ a.get_status_display }}</td>
-            <td>
-              {% if a.score is not None %}{{ a.score }} / {{ a.max_score }}{% else %}—{% endif %}
-              {% if a.max_score and a.score is not None %} ({% widthratio a.score a.max_score 100 %}%){% endif %}
-            </td>
+            <td>{{ a.score|default:"—" }}</td>
             <td><a href="{% url 'reports:result' a.id %}">View</a></td>
           </tr>
         {% endfor %}
       </tbody>
     </table>
-  {% include "includes/empty_state.html" with icon="attempt" title="No attempts yet" message="When your students take quizzes, their scores will show up here." %}
+  {% else %}
+    {% include "includes/empty_state.html" with icon="attempt" title="No attempts yet" message="When your students take quizzes, their scores will show up here." %}
   {% endif %}
 </section>
 {% endblock %}

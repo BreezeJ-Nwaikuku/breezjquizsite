@@ -1,31 +1,89 @@
 {% extends "base.html" %}
 {% block title %}My quizzes{% endblock %}
 {% block content %}
-<h1>My quizzes</h1>
+<div style="display:flex; align-items:baseline; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-bottom:1rem;">
+  <h1 style="margin:0;">My quizzes</h1>
+  <a class="btn primary" href="#available-now">Jump to available →</a>
+</div>
 
+{# ---- Stats cards ---- #}
+<div class="stat-grid">
+  <div class="stat-card {% if stats.available_count %}stat-card--active{% endif %}">
+    <div class="stat-card__label">Available now</div>
+    <div class="stat-card__value">
+      {{ stats.available_count }}
+      <span class="stat-card__unit">{{ stats.available_count|pluralize:"quiz,quizzes" }}</span>
+    </div>
+    <div class="stat-card__sub">
+      {% if stats.available_count %}ready to take{% else %}check back soon{% endif %}
+    </div>
+  </div>
+
+  <div class="stat-card {% if stats.in_progress_count %}stat-card--warn{% endif %}">
+    <div class="stat-card__label">In progress</div>
+    <div class="stat-card__value">
+      {{ stats.in_progress_count }}
+      <span class="stat-card__unit">{{ stats.in_progress_count|pluralize:"quiz,quizzes" }}</span>
+    </div>
+    <div class="stat-card__sub">
+      {% if stats.in_progress_count %}paused — resume below{% else %}all caught up{% endif %}
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-card__label">This term</div>
+    <div class="stat-card__value">
+      {% if stats.term_avg_pct is not None %}{{ stats.term_avg_pct }}%{% else %}—{% endif %}
+    </div>
+    <div class="stat-card__sub">
+      {% if stats.term_attempt_count %}{{ stats.term_attempt_count }} attempt{{ stats.term_attempt_count|pluralize }}{% else %}no attempts yet{% endif %}
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-card__label">Best score</div>
+    <div class="stat-card__value">
+      {% if stats.best_pct is not None %}{{ stats.best_pct }}%{% else %}—{% endif %}
+    </div>
+    <div class="stat-card__sub">
+      {% if stats.best_quiz_title %}{{ stats.best_quiz_title|truncatechars:30 }}{% else %}take your first quiz{% endif %}
+    </div>
+  </div>
+</div>
+
+{# ---- In-progress resume ---- #}
 {% if in_progress %}
-<section class="card">
-  <h2>Resume</h2>
-  <ul class="list">
-    {% for a in in_progress %}
-      <li>
-        <strong>{{ a.quiz.title }}</strong>
-        <a class="btn" href="{% url 'attempts:take' a.quiz.id %}">Resume</a>
-      </li>
-    {% endfor %}
-  </ul>
-</section>
+  <section class="card">
+    <h2 style="margin-top:0;">Continue where you left off</h2>
+    <ul class="list">
+      {% for a in in_progress %}
+        <li style="display:flex; justify-content:space-between; align-items:center; gap:1rem;">
+          <div>
+            <strong>{{ a.quiz.title }}</strong>
+            <span class="muted" style="font-size:0.85rem;">· started {{ a.started_at|timesince }} ago</span>
+          </div>
+          <a class="btn primary" href="{% url 'attempts:take' a.quiz.id %}">Resume →</a>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
 {% endif %}
 
-<section class="card">
-  <h2>Available now</h2>
+{# ---- Available now ---- #}
+<section class="card" id="available-now">
+  <h2 style="margin-top:0;">Available now</h2>
   {% if quizzes %}
     <ul class="grid">
       {% for q in quizzes %}
         <li class="tile">
-          <h3>{{ q.title }}</h3>
-          <p class="muted">{{ q.instructions|default:""|truncatewords:20 }}</p>
-          <p class="muted">{{ q.question_time_seconds }}s per question · {{ q.attempt_limit }} attempt{{ q.attempt_limit|pluralize }}</p>
+          <h3 style="margin-top:0;">{{ q.title }}</h3>
+          {% if q.instructions %}
+            <p class="muted" style="font-size:0.9rem;">{{ q.instructions|truncatewords:20 }}</p>
+          {% endif %}
+          <p class="muted" style="font-size:0.8rem;">
+            {{ q.question_time_seconds }}s per question ·
+            {{ q.attempt_limit }} attempt{{ q.attempt_limit|pluralize }}
+          </p>
           {% if q.quiz_started_at %}
             <a class="btn primary" href="{% url 'attempts:take' q.id %}">Take quiz</a>
           {% else %}
@@ -39,8 +97,9 @@
   {% endif %}
 </section>
 
+{# ---- Past attempts ---- #}
 <section class="card">
-  <h2>Past attempts</h2>
+  <h2 style="margin-top:0;">Past attempts</h2>
   {% if past %}
     <table class="table">
       <thead><tr><th>Quiz</th><th>Status</th><th>Score</th><th>Finished</th><th></th></tr></thead>
