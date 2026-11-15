@@ -7,8 +7,7 @@
   let isOpen = false;
   let loaded = false;
 
-  // ---- Item 18: track which notification IDs have already been toasted ----
-  // Using a Set in memory. Resets on page reload.
+  // Item 18: track which notification IDs have already been toasted
   const seenToastIds = new Set();
 
   async function updateCount() {
@@ -25,14 +24,14 @@
         badge.style.display = 'none';
       }
 
-      // ---- Item 18: display toasts for new notifications ----
+      // Item 18: display toasts for new notifications
       if (Array.isArray(data.new_notifications) && typeof window.showToast === 'function') {
         for (const n of data.new_notifications) {
           if (seenToastIds.has(n.id)) continue;
           seenToastIds.add(n.id);
           window.showToast({
             title: n.verb || 'New notification',
-            message: '',  // no separate message field in the model
+            message: '',
             url: n.url || null,
             timeout: 5000,
           });
@@ -44,15 +43,37 @@
   }
 
   async function loadItems() {
-    items.innerHTML = '<p class="muted" style="padding:1rem; text-align:center; font-size:0.85rem;">Loading…</p>';
+    // 1. Show skeletons while loading
+    items.innerHTML = `
+      <div style="padding: 0.75rem 1rem;">
+        <div class="skeleton skeleton--line" style="width:80%;"></div>
+        <div class="skeleton skeleton--line skeleton--line-short" style="width:40%; margin-top:0.35rem;"></div>
+      </div>
+      <div style="padding: 0.75rem 1rem;">
+        <div class="skeleton skeleton--line" style="width:80%;"></div>
+        <div class="skeleton skeleton--line skeleton--line-short" style="width:40%; margin-top:0.35rem;"></div>
+      </div>
+      <div style="padding: 0.75rem 1rem;">
+        <div class="skeleton skeleton--line" style="width:80%;"></div>
+        <div class="skeleton skeleton--line skeleton--line-short" style="width:40%; margin-top:0.35rem;"></div>
+      </div>
+    `;
+
     try {
+      // 2. Fetch the actual list
       const r = await fetch('/notifications/unread-list/');
-      if (!r.ok) return;
+      if (!r.ok) {
+        items.innerHTML = '<p class="muted" style="padding:1rem; text-align:center;">Failed to load</p>';
+        return;
+      }
       const data = await r.json();
-      if (!data.notifications.length) {
+
+      // 3. Replace skeletons with real data (or empty state)
+      if (!data.notifications || !data.notifications.length) {
         items.innerHTML = '<p class="muted" style="padding:1rem; text-align:center; font-size:0.85rem;">No notifications</p>';
         return;
       }
+
       items.innerHTML = data.notifications.map(n => `
         <a href="/notifications/${n.id}/go/"
            style="display:block; padding:0.75rem 1rem; text-decoration:none; color:inherit; border-bottom:1px solid #f1f5f9; ${n.is_read ? '' : 'background:#f8fafc;'}">
@@ -77,6 +98,10 @@
     if (isOpen && !loaded) {
       loadItems();
       loaded = true;
+    }
+    if (isOpen && loaded) {
+      // Refresh on subsequent opens to catch new notifications
+      loadItems();
     }
   };
 

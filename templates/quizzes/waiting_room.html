@@ -10,7 +10,11 @@
 <p class="muted">You are signed in as <strong>{{ user.reg_number }}</strong>.</p>
 
 <h2>Students waiting (<span id="waiting-count">…</span>)</h2>
-<ul id="waiting-list" class="reg-grid" aria-live="polite"></ul>
+<ul id="waiting-list" class="reg-grid" aria-live="polite">
+  <li class="skeleton-card" aria-hidden="true" style="min-height:60px;"></li>
+  <li class="skeleton-card" aria-hidden="true" style="min-height:60px;"></li>
+  <li class="skeleton-card" aria-hidden="true" style="min-height:60px;"></li>
+</ul>
 <p class="empty" id="waiting-empty" hidden>Nobody else is here yet.</p>
 {% endblock %}
 

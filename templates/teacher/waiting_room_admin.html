@@ -20,8 +20,12 @@
 {% endif %}
 
 <h2>Currently waiting (<span id="waiting-count">…</span>)</h2>
-<ul id="waiting-list" class="reg-grid" aria-live="polite"></ul>
-<p class="empty" id="waiting-empty" hidden>Nobody is waiting yet.</p>
+<ul id="waiting-list" class="reg-grid" aria-live="polite">
+  <li class="skeleton-card" aria-hidden="true" style="min-height:60px;"></li>
+  <li class="skeleton-card" aria-hidden="true" style="min-height:60px;"></li>
+  <li class="skeleton-card" aria-hidden="true" style="min-height:60px;"></li>
+</ul>
+<p class="empty" id="waiting-empty" hidden>Nobody else is here yet.</p>
 {% endblock %}
 
 {% block scripts %}
