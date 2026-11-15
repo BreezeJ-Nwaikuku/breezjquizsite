@@ -1,0 +1,25 @@
+﻿{
+    local_certs
+}
+
+quiz.school.local {
+    reverse_proxy 127.0.0.1:8000
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "same-origin"
+        Permissions-Policy "geolocation=(), microphone=(), camera=()"
+    }
+
+    handle_path /static/* {
+        root * C:\Users\USER\OneDrive\Desktop\QuizSite\staticfiles
+        file_server
+    }
+
+    log {
+        output file C:\Users\USER\OneDrive\Desktop\QuizSite\logs\caddy-access.log
+        format console
+    }
+}
