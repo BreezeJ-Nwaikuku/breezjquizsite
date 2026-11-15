@@ -5,7 +5,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from .forms import QuizForm, QuestionForm, ChoiceFormSet, AssignmentForm
+from .forms import QuizForm, QuestionForm, ChoiceFormSet
 from .models import Assignment, Quiz, Question
 
 from django.core.paginator import Paginator
@@ -213,19 +213,103 @@ def question_delete(request, quiz_pk, question_pk):
 
 @login_required
 def quiz_assign(request, pk):
+    """
+    Assign a quiz to multiple classrooms and/or individual students.
+    Idempotent: assigning the same class twice doesn't create a duplicate.
+    """
+    from django.db import transaction
+    from .models import Assignment
+    from .forms import BulkAssignmentForm
+
     quiz = get_object_or_404(Quiz, pk=pk)
     if not _owns_or_admin(request.user, quiz):
         raise PermissionDenied
-    form = AssignmentForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        form.instance.quiz = quiz
-        form.save()
-        messages.success(request, "Assignment added.")
-        return redirect("quizzes:assign", pk=quiz.pk)
+
+    if request.method == "POST":
+        form = BulkAssignmentForm(request.POST, teacher=quiz.owner)
+        if form.is_valid():
+            classrooms = form.cleaned_data["classrooms"]
+            students = form.cleaned_data["students"]
+
+            created_classrooms = 0
+            created_students = 0
+            skipped = 0
+
+            with transaction.atomic():
+                for classroom in classrooms:
+                    _, was_created = Assignment.objects.get_or_create(
+                        quiz=quiz, classroom=classroom,
+                    )
+                    if was_created:
+                        created_classrooms += 1
+                    else:
+                        skipped += 1
+
+                for student in students:
+                    _, was_created = Assignment.objects.get_or_create(
+                        quiz=quiz, student=student,
+                    )
+                    if was_created:
+                        created_students += 1
+                    else:
+                        skipped += 1
+
+            parts = []
+            if created_classrooms:
+                parts.append(f"{created_classrooms} classroom{'s' if created_classrooms != 1 else ''}")
+            if created_students:
+                parts.append(f"{created_students} student{'s' if created_students != 1 else ''}")
+            if skipped:
+                parts.append(f"{skipped} already assigned")
+
+            if parts:
+                messages.success(request, "Assigned: " + ", ".join(parts) + ".")
+            else:
+                messages.info(request, "Nothing new to assign.")
+
+            return redirect("quizzes:assign", pk=quiz.pk)
+    else:
+        form = BulkAssignmentForm(teacher=quiz.owner)
+
+    # Existing assignments for the list below the form
+    assignments = quiz.assignments.select_related("classroom", "student").order_by("created_at")
+
+    # Count students per classroom for the "N students will see this" hint
+    from classrooms.models import ClassMembership
+    classroom_student_counts = {}
+    for a in assignments:
+        if a.classroom_id:
+            classroom_student_counts[a.classroom_id] = ClassMembership.objects.filter(
+                classroom_id=a.classroom_id,
+            ).count()
+
     return render(request, "teacher/quiz_assign.html", {
-        "quiz": quiz, "form": form,
-        "assignments": quiz.assignments.select_related("classroom", "student"),
+        "quiz": quiz,
+        "form": form,
+        "assignments": assignments,
+        "classroom_student_counts": classroom_student_counts,
     })
+
+
+@login_required
+def quiz_unassign(request, quiz_pk, assignment_pk):
+    """Remove one assignment from a quiz. POST-only."""
+    from .models import Assignment
+
+    quiz = get_object_or_404(Quiz, pk=quiz_pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+
+    if request.method != "POST":
+        return redirect("quizzes:assign", pk=quiz.pk)
+
+    assignment = get_object_or_404(Assignment, pk=assignment_pk, quiz=quiz)
+    target = assignment.classroom.name if assignment.classroom else (
+        assignment.student.reg_number or assignment.student.username
+    )
+    assignment.delete()
+    messages.success(request, f"Unassigned: {target}.")
+    return redirect("quizzes:assign", pk=quiz.pk)
 
 
 @login_required
@@ -263,15 +347,6 @@ def waiting_room_admin(request, pk):
     return render(request, "teacher/waiting_room_admin.html", {"quiz": quiz})
 
 
-@login_required
-def quiz_unassign(request, pk, assignment_pk):
-    quiz = get_object_or_404(Quiz, pk=pk)
-    if not _owns_or_admin(request.user, quiz):
-        raise PermissionDenied
-    if request.method == "POST":
-        Assignment.objects.filter(pk=assignment_pk, quiz=quiz).delete()
-        messages.success(request, "Assignment removed.")
-    return redirect("quizzes:assign", pk=quiz.pk)
 
 
 from .services import compute_question_analytics

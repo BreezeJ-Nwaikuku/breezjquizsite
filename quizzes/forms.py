@@ -52,15 +52,61 @@ ChoiceFormSet = inlineformset_factory(
 )
 
 
-class AssignmentForm(forms.ModelForm):
-    class Meta:
-        model = Assignment
-        fields = ["classroom", "student"]
+class BulkAssignmentForm(forms.Form):
+    """
+    Assign a quiz to multiple classrooms and/or multiple students in one form.
+
+    - `classrooms`: multi-select checkboxes of the teacher's classrooms.
+    - `students`: multi-select checkboxes of all active students (searchable in template).
+
+    At least one of the two must be non-empty.
+    """
+    classrooms = forms.ModelMultipleChoiceField(
+        queryset=None,  # set in __init__
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        label="Classes",
+    )
+    students = forms.ModelMultipleChoiceField(
+        queryset=None,  # set in __init__
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+        label="Individual students",
+    )
+    # Scope students to only those in the teacher's classroom
+    # from classrooms.models import ClassMembership
+    # student_ids = ClassMembership.objects.filter(
+    #     classroom__teacher=teacher,
+    # ).values_list("student_id", flat=True).distinct()
+    # self.fields["students"].queryset = User.objects.filter(
+    #     id__in=student_ids, is_active=True,
+    # ).order_by("reg_number", "username")
+        
+
+    def __init__(self, *args, teacher=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from classrooms.models import Classroom
+        from accounts.models import User
+
+        if teacher is not None:
+            self.fields["classrooms"].queryset = Classroom.objects.filter(
+                teacher=teacher, is_active=True,
+            ).order_by("name")
+            self.fields["students"].queryset = User.objects.filter(
+                role=User.Role.STUDENT, is_active=True,
+            ).order_by("reg_number", "username")
+        else:
+            self.fields["classrooms"].queryset = Classroom.objects.none()
+            self.fields["students"].queryset = User.objects.none()
 
     def clean(self):
         data = super().clean()
-        if bool(data.get("classroom")) == bool(data.get("student")):
-            raise forms.ValidationError("Choose either a classroom OR a student, not both/neither.")
+        classrooms = data.get("classrooms") or []
+        students = data.get("students") or []
+        if not classrooms and not students:
+            raise forms.ValidationError(
+                "Select at least one classroom or one student."
+            )
         return data
 
 

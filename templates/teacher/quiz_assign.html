@@ -1,26 +1,123 @@
 {% extends "base.html" %}
+{% block title %}Assign — {{ quiz.title }}{% endblock %}
 {% block content %}
 <h1>Assign "{{ quiz.title }}"</h1>
+<p class="muted">
+  Select any number of classrooms and/or individual students. Checking a class means
+  every student currently in that class can take this quiz.
+</p>
+
 <form method="post" novalidate>
   {% csrf_token %}
-  {{ form.as_p }}
-  <button class="btn primary" type="submit">Assign</button>
+
+  {% if form.non_field_errors %}
+    <div class="msg error" role="alert">{{ form.non_field_errors }}</div>
+  {% endif %}
+
+  <div class="assign-grid">
+
+    <fieldset class="card">
+      <legend>Classrooms <span class="muted" style="font-size:0.85rem;">({{ form.classrooms.field.queryset.count }})</span></legend>
+      {% if form.classrooms.field.queryset %}
+        <div class="check-list">
+          {% for cb in form.classrooms %}
+            <label class="check-row">
+              {{ cb.tag }}<span>{{ cb.choice_label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="empty" style="margin:0.5rem 0;">No classrooms yet. <a href="/admin/classrooms/classroom/add/">Create one →</a></p>
+      {% endif %}
+    </fieldset>
+
+    <fieldset class="card">
+      <legend>Individual students <span class="muted" style="font-size:0.85rem;">({{ form.students.field.queryset.count }})</span></legend>
+      <input type="search" placeholder="Search reg number…" oninput="filterStudents(this.value)"
+             style="width:100%; padding:0.5rem 0.7rem; border:1px solid var(--color-border); border-radius:8px; margin-bottom:0.75rem; font:inherit;">
+      {% if form.students.field.queryset %}
+        <div class="check-list" id="student-list">
+          {% for cb in form.students %}
+            <label class="check-row" data-search="{{ cb.choice_label|lower }}">
+              {{ cb.tag }}<span>{{ cb.choice_label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="empty" style="margin:0.5rem 0;">No students found.</p>
+      {% endif %}
+    </fieldset>
+
+  </div>
+
+  <div class="row" style="margin-top:1.5rem;">
+    <button class="btn primary" type="submit">Assign</button>
+    <a class="btn" href="{% url 'quizzes:edit' quiz.pk %}">Cancel</a>
+  </div>
 </form>
-<h2>Existing assignments</h2>
-<ul>
-  {% for a in assignments %}
-    <li>
-      {% if a.classroom %}Class {{ a.classroom.name }}{% else %}Student {{ a.student.reg_number|default:a.student.username }}{% endif %}
-      <form method="post" action="{% url 'quizzes:unassign' quiz.pk a.pk %}" class="inline">
-        {% csrf_token %}
-        <button class="link" type="submit" onclick="return confirm('Remove this assignment?')">Remove</button>
-      </form>
-    </li>
-  {% empty %}<li>None yet.</li>{% endfor %}
-</ul><h2>Existing assignments</h2>
-<ul>
-  {% for a in assignments %}
-    <li>{% if a.classroom %}Class {{ a.classroom.name }}{% else %}Student {{ a.student.reg_number|default:a.student.username }}{% endif %}</li>
-  {% empty %}<li>None yet.</li>{% endfor %}
-</ul>
+
+<section class="card" style="margin-top:2rem;">
+  <h2 style="margin-top:0;">Currently assigned ({{ assignments|length }})</h2>
+
+  {% if assignments %}
+    <table class="table">
+      <thead>
+        <tr><th>Target</th><th>Type</th><th>Assigned</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for a in assignments %}
+          <tr>
+            <td>
+              {% if a.classroom %}
+                <strong>{{ a.classroom.name }}</strong>
+              {% else %}
+                {{ a.student.reg_number|default:a.student.username }}
+                <span class="muted">({{ a.student.get_full_name|default:"" }})</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if a.classroom %}
+                <span class="tag" style="background:#eef2ff;color:#3730a3;padding:2px 8px;border-radius:4px;font-size:0.75rem;">Class</span>
+              {% else %}
+                <span class="tag" style="background:#ecfdf5;color:#065f46;padding:2px 8px;border-radius:4px;font-size:0.75rem;">Student</span>
+              {% endif %}
+            </td>
+            <td>{{ a.created_at|date:"Y-m-d H:i" }}</td>
+            <td>
+              <form method="post" action="{% url 'quizzes:unassign' quiz.pk a.pk %}" style="display:inline;">
+                {% csrf_token %}
+                <button class="link" type="submit"
+                  data-confirm="Remove this assignment?"
+                  data-confirm-detail="Students will no longer see this quiz unless assigned again."
+                  data-confirm-danger
+                  data-confirm-ok="Remove">Remove</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    {% include "includes/empty_state.html" with icon="user" title="Not assigned yet" message="Use the checkboxes above to assign this quiz to classes or students." %}
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function filterStudents(term) {
+  const t = term.toLowerCase().trim();
+  document.querySelectorAll('#student-list .check-row').forEach(row => {
+    row.style.display = row.dataset.search.includes(t) ? '' : 'none';
+  });
+}
+</script>
+<style>
+.assign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-block: 1rem; }
+@media (max-width: 800px) { .assign-grid { grid-template-columns: 1fr; } }
+.check-list { max-height: 420px; overflow-y: auto; padding-right: 0.5rem; }
+.check-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.5rem; border-radius: 6px; cursor: pointer; transition: background 0.1s; }
+.check-row:hover { background: #f3f4f6; }
+.check-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--color-primary); flex-shrink: 0; }
+</style>
 {% endblock %}
