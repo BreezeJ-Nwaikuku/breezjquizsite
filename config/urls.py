@@ -13,4 +13,5 @@ urlpatterns = [
     path("attempts/", include("attempts.urls", namespace="attempts")),
     path("", include("reports.urls", namespace="reports")),
     path("audit/", include("audit.urls", namespace="audit")),
+    path("notifications/", include("notifications.urls", namespace="notifications")),
 ]

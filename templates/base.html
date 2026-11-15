@@ -51,6 +51,32 @@
         </div>
 
         <div class="nav-actions">
+
+        <div class="notif-bell-wrap" style="position:relative;">
+        <button type="button" class="nav-link notif-bell" onclick="toggleNotif()" aria-label="Notifications">
+          🔔
+          <span id="notif-badge"
+                style="display:none; position:absolute; top:-4px; right:-4px;
+                      background:#dc2626; color:white; border-radius:999px;
+                      font-size:0.65rem; font-weight:700; padding:1px 6px;
+                      min-width:18px; text-align:center;">0</span>
+        </button>
+        <div id="notif-dropdown"
+            style="display:none; position:absolute; top:calc(100% + 6px); right:0;
+                    width:340px; max-height:420px; overflow-y:auto;
+                    background:white; border:1px solid var(--color-border);
+                    border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,0.12); z-index:100;">
+          <div style="padding:0.75rem 1rem; border-bottom:1px solid var(--color-border); display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:0.85rem;">Notifications</strong>
+            <a href="{% url 'notifications:list' %}" style="font-size:0.75rem;">View all →</a>
+          </div>
+          <div id="notif-items" style="padding:0.25rem 0;">
+            <p class="muted" style="padding:1rem; text-align:center; font-size:0.85rem;">Loading…</p>
+          </div>
+        </div>
+      </div>
+
+
           {% if user.is_teacher or user.is_admin %}
             <a class="nav-link" href="{% url 'quizzes:bank_list' %}">Bank</a>
             <a class="nav-link" href="{% url 'audit:list' %}">Audit</a>
@@ -125,6 +151,7 @@
 
   <script src="{% static 'js/app.js' %}" defer></script>
 <script src="{% static 'js/confirm-modal.js' %}" defer></script>
+<script src="{% static 'js/notifications.js' %}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

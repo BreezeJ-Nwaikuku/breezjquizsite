@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div style="display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+  <h1 style="margin:0;">Notifications</h1>
+  <form method="post" action="{% url 'notifications:mark_all_read' %}">
+    {% csrf_token %}
+    <button class="btn" type="submit">Mark all as read</button>
+  </form>
+</div>
+
+{% if page %}
+  <ul style="list-style:none; padding:0; margin-block:1.5rem;">
+    {% for n in page %}
+      <li class="card" style="margin-block:0.5rem; padding:1rem 1.25rem; {% if not n.is_read %}border-left:3px solid var(--color-primary); background:#f8fafc;{% endif %}">
+        <div style="display:flex; justify-content:space-between; gap:1rem; align-items:flex-start;">
+          <div style="flex:1;">
+            <a href="{% url 'notifications:go' n.pk %}"
+               style="text-decoration:none; color:inherit; display:block;">
+              <strong {% if not n.is_read %}style="color:var(--color-primary);"{% endif %}>{{ n.verb }}</strong>
+            </a>
+            <p class="muted" style="margin:0.25rem 0 0; font-size:0.85rem;">
+              {{ n.created_at|date:"M j, Y · H:i" }}
+              {% if not n.is_read %}· <span style="color:var(--color-primary);">Unread</span>{% endif %}
+            </p>
+          </div>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+
+  {% if page.has_other_pages %}
+    <nav class="pager" style="display:flex; gap:1rem; justify-content:center; margin-top:2rem;">
+      {% if page.has_previous %}<a class="btn" href="?page={{ page.previous_page_number }}">← Previous</a>{% endif %}
+      <span class="muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="btn" href="?page={{ page.next_page_number }}">Next →</a>{% endif %}
+    </nav>
+  {% endif %}
+{% else %}
+  {% include "includes/empty_state.html" with icon="attempt" title="No notifications" message="When something happens that you should know about, it will show up here." %}
+{% endif %}
+{% endblock %}

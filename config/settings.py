@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "attempts",
     "reports",
     "audit",
+    "notifications",
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
