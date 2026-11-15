@@ -101,3 +101,18 @@ no retention limit.
   15-minute view change.
 - **Import/export** — CSV export of a teacher's bank for portability. Rides on
   the same `audit_export` pattern.
+
+
+## Data retention
+
+### Anonymize a student
+
+When a student leaves the school and requests deletion of their personal data,
+anonymize them (keeps aggregate data, removes PII):
+
+```powershell
+# Preview
+python manage.py anonymize_student --reg-number REG_001
+
+# Actually do it
+python manage.py anonymize_student --reg-number REG_001 --force
