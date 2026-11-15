@@ -7,18 +7,40 @@
   let isOpen = false;
   let loaded = false;
 
+  // ---- Item 18: track which notification IDs have already been toasted ----
+  // Using a Set in memory. Resets on page reload.
+  const seenToastIds = new Set();
+
   async function updateCount() {
     try {
       const r = await fetch('/notifications/unread-count/');
       if (!r.ok) return;
       const data = await r.json();
+
+      // Badge update
       if (data.count > 0) {
         badge.textContent = data.count > 99 ? '99+' : data.count;
         badge.style.display = '';
       } else {
         badge.style.display = 'none';
       }
-    } catch (e) {}
+
+      // ---- Item 18: display toasts for new notifications ----
+      if (Array.isArray(data.new_notifications) && typeof window.showToast === 'function') {
+        for (const n of data.new_notifications) {
+          if (seenToastIds.has(n.id)) continue;
+          seenToastIds.add(n.id);
+          window.showToast({
+            title: n.verb || 'New notification',
+            message: '',  // no separate message field in the model
+            url: n.url || null,
+            timeout: 5000,
+          });
+        }
+      }
+    } catch (e) {
+      // Silent — network blips shouldn't break the nav
+    }
   }
 
   async function loadItems() {

@@ -18,11 +18,15 @@ def notifications_list(request):
 
 @login_required
 def unread_count(request):
-    """JSON: {"count": N}. Polled by the bell icon every 60s."""
-    count = Notification.objects.filter(
-        recipient=request.user, read_at__isnull=True,
-    ).count()
-    return JsonResponse({"count": count})
+    qs = Notification.objects.filter(recipient=request.user, read_at__isnull=True)
+    count = qs.count()
+    recent = list(
+        qs.order_by("-created_at").values("id", "verb", "url")[:3]
+    )
+    return JsonResponse({
+        "count": count,
+        "new_notifications": recent,
+    })
 
 
 @login_required
