@@ -1,73 +1,112 @@
 {% extends "base.html" %}
 {% block title %}Teacher dashboard{% endblock %}
 {% block content %}
-<div style="display:flex; align-items:baseline; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-bottom:1rem;">
-  <h1 style="margin:0;">Teacher dashboard</h1>
+<h1>Teacher dashboard</h1>
+
+{# ---- Stat tiles ---- #}
+<div class="stat-strip">
+  <div class="stat-tile">
+    <div class="stat-tile__value">{{ live_quiz_count }}</div>
+    <div class="stat-tile__label">live quizzes</div>
+  </div>
+  <div class="stat-tile">
+    <div class="stat-tile__value">{{ attempts_today }}</div>
+    <div class="stat-tile__label">attempts today</div>
+  </div>
+  <div class="stat-tile">
+    <div class="stat-tile__value">
+      {% if average_pct %}{{ average_pct }}%{% else %}—{% endif %}
+    </div>
+    <div class="stat-tile__label">average</div>
+  </div>
+  <div class="stat-tile {% if below_passing_count > 0 %}stat-tile--warn{% endif %}">
+    <div class="stat-tile__value">
+      {% if below_passing_count %}⚠ {{ below_passing_count }}{% else %}0{% endif %}
+    </div>
+    <div class="stat-tile__label">below passing</div>
+  </div>
 </div>
 
 {# ---- Quick actions ---- #}
-<div class="row" style="gap:0.5rem; margin-bottom:1.5rem;">
-  <a class="btn primary" href="{% url 'quizzes:create' %}">+ New quiz</a>
-  <a class="btn" href="{% url 'audit:list' %}">Audit log</a>
+<div class="row" style="margin-block: 1.5rem;">
+  <a class="btn primary" href="{% url 'quizzes:create' %}">New quiz</a>
+  <a class="btn" href="{% url 'admin:classrooms_classroom_add' %}">New classroom</a>
   <a class="btn" href="{% url 'quizzes:bank_list' %}">Question bank</a>
+  <a class="btn" href="{% url 'audit:list' %}">Audit log</a>
 </div>
 
-{# ---- Stats cards ---- #}
-<div class="stat-grid">
-  <div class="stat-card {% if stats.live_quizzes %}stat-card--active{% endif %}">
-    <div class="stat-card__label">Live quizzes</div>
-    <div class="stat-card__value">{{ stats.live_quizzes }}</div>
-    <div class="stat-card__sub">
-      {% if stats.live_quizzes %}in progress now{% else %}nothing live{% endif %}
-    </div>
-  </div>
-
-  <div class="stat-card {% if stats.attempts_today %}stat-card--active{% endif %}">
-    <div class="stat-card__label">Attempts today</div>
-    <div class="stat-card__value">{{ stats.attempts_today }}</div>
-    <div class="stat-card__sub">
-      {% if stats.attempts_today %}{{ stats.completed_today }} completed{% else %}no activity yet{% endif %}
-    </div>
-  </div>
-
-  <div class="stat-card {% if stats.in_progress_count %}stat-card--warn{% endif %}">
-    <div class="stat-card__label">In progress</div>
-    <div class="stat-card__value">{{ stats.in_progress_count }}</div>
-    <div class="stat-card__sub">
-      {% if stats.in_progress_count %}students are working{% else %}all done{% endif %}
-    </div>
-  </div>
-
-  <div class="stat-card {% if stats.struggling_count %}stat-card--danger{% endif %}">
-    <div class="stat-card__label">Struggling students</div>
-    <div class="stat-card__value">{{ stats.struggling_count }}</div>
-    <div class="stat-card__sub">
-      {% if stats.struggling_count %}below 50% average{% else %}everyone is on track{% endif %}
-    </div>
-  </div>
-</div>
-
-{# ---- Struggling students detail ---- #}
-{% if stats.struggling_top3 %}
+{# ---- Students who need attention ---- #}
+{% if students_needing_attention %}
   <section class="card" style="border-left: 4px solid #dc2626;">
-    <h2 style="margin-top:0;">Students to check on</h2>
-    <ul class="list">
-      {% for s in stats.struggling_top3 %}
-        <li>
-          <strong>{{ s.reg_number|default:s.username }}</strong>
-          <span class="muted">· {{ s.avg_pct }}% average</span>
-        </li>
-      {% endfor %}
-    </ul>
-    {% if stats.struggling_count > 3 %}
-      <p class="muted" style="margin:0.5rem 0 0;">...and {{ stats.struggling_count|add:"-3" }} more below 50%.</p>
-    {% endif %}
+    <h2 style="margin-top: 0;">⚠ Students who need attention</h2>
+    <p class="muted" style="font-size: 0.9rem;">
+      Below the passing score on their most recent attempt. Consider reaching out or assigning a retake.
+    </p>
+    <table class="table">
+      <thead>
+        <tr><th>Student</th><th>Score</th><th>Quiz</th><th>When</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for s in students_needing_attention %}
+          <tr>
+            <td><strong>{{ s.student.reg_number|default:s.student.username }}</strong></td>
+            <td style="color: #dc2626; font-weight: 600;">{{ s.score_pct }}%</td>
+            <td>{{ s.quiz.title }}</td>
+            <td>{{ s.attempt.finished_at|timesince }} ago</td>
+            <td><a href="{% url 'reports:result' s.attempt.id %}">View attempt</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </section>
 {% endif %}
 
-{# ---- Your quizzes ---- #}
-<section class="card">
-  <h2 style="margin-top:0;">Your quizzes</h2>
+{# ---- Live quizzes ---- #}
+{% if live_quizzes %}
+  <section class="card" style="margin-top: 1.5rem;">
+    <h2 style="margin-top: 0;">Live now</h2>
+    <ul style="list-style: none; padding: 0; margin: 0;">
+      {% for q in live_quizzes %}
+        <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--color-border); display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+          <div>
+            <strong>{{ q.title }}</strong>
+            <div class="muted" style="font-size: 0.8rem;">
+              Closes {{ q.availability_end|date:"M j, H:i" }}
+              {% if q.quiz_started_at %}· Started {{ q.quiz_started_at|timesince }} ago{% else %}· Not yet started{% endif %}
+            </div>
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            <a class="btn" href="{% url 'quizzes:waiting_room_admin' q.id %}">Room</a>
+            <a class="btn" href="{% url 'reports:quiz_results' q.id %}">Results</a>
+            <a class="btn" href="{% url 'quizzes:analytics' q.id %}">Analytics</a>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+
+{# ---- Upcoming ---- #}
+{% if upcoming_quizzes %}
+  <section class="card" style="margin-top: 1.5rem;">
+    <h2 style="margin-top: 0;">Opening soon <span class="muted" style="font-size: 0.85rem;">(next 24 hours)</span></h2>
+    <ul style="list-style: none; padding: 0; margin: 0;">
+      {% for q in upcoming_quizzes %}
+        <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--color-border); display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+          <div>
+            <strong>{{ q.title }}</strong>
+            <div class="muted" style="font-size: 0.8rem;">Opens {{ q.availability_start|date:"M j, H:i" }}</div>
+          </div>
+          <a class="btn" href="{% url 'quizzes:edit' q.id %}">Edit</a>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+
+{# ---- All quizzes ---- #}
+<section class="card" style="margin-top: 1.5rem;">
+  <h2 style="margin-top: 0;">Your quizzes</h2>
   {% if quizzes %}
     <table class="table">
       <thead>
@@ -76,15 +115,18 @@
       <tbody>
         {% for q in quizzes %}
           <tr>
-            <td>{{ q.title }}</td>
-            <td>{{ q.get_status_display }}</td>
-            <td>{% if q.quiz_started_at %}{{ q.quiz_started_at|date:"H:i:s" }}{% else %}—{% endif %}</td>
-            <td>{{ q.attempt_count }}</td>
+            <td><strong>{{ q.title }}</strong></td>
+            <td>
+              <span class="tag {% if q.status == 'published' %}ok{% else %}bad{% endif %}">
+                {{ q.get_status_display }}
+              </span>
+            </td>
+            <td>{% if q.quiz_started_at %}{{ q.quiz_started_at|date:"H:i" }}{% else %}—{% endif %}</td>
+            <td><a href="{% url 'reports:quiz_results' q.id %}">{{ q.attempt_count }}</a></td>
             <td>{{ q.avg_score|floatformat:1|default:"—" }}</td>
             <td>
               <a href="{% url 'quizzes:edit' q.id %}">Edit</a> ·
               <a href="{% url 'quizzes:waiting_room_admin' q.id %}">Room</a> ·
-              <a href="{% url 'reports:quiz_results' q.id %}">Results</a> ·
               <a href="{% url 'quizzes:analytics' q.id %}">Analytics</a>
             </td>
           </tr>
@@ -93,30 +135,7 @@
     </table>
   {% else %}
     {% url 'quizzes:create' as create_url %}
-    {% include "includes/empty_state.html" with icon="quiz" title="No quizzes yet" message="Create your first quiz to start assigning it to your students." cta_label="Create a quiz" cta_url=create_url %}
-  {% endif %}
-</section>
-
-{# ---- Recent attempts ---- #}
-<section class="card">
-  <h2 style="margin-top:0;">Recent attempts</h2>
-  {% if recent %}
-    <table class="table">
-      <thead><tr><th>Student</th><th>Quiz</th><th>Status</th><th>Score</th><th></th></tr></thead>
-      <tbody>
-        {% for a in recent %}
-          <tr>
-            <td>{{ a.student.reg_number|default:a.student.username }}</td>
-            <td>{{ a.quiz.title }}</td>
-            <td>{{ a.get_status_display }}</td>
-            <td>{{ a.score|default:"—" }}</td>
-            <td><a href="{% url 'reports:result' a.id %}">View</a></td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  {% else %}
-    {% include "includes/empty_state.html" with icon="attempt" title="No attempts yet" message="When your students take quizzes, their scores will show up here." %}
+    {% include "includes/empty_state.html" with icon="quiz" title="No quizzes yet" message="Create your first quiz to assign it to your students." cta_label="Create a quiz" cta_url=create_url %}
   {% endif %}
 </section>
 {% endblock %}

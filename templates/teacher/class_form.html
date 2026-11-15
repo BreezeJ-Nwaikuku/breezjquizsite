@@ -1,8 +1,0 @@
-{% extends "base.html" %}
-{% block content %}
-<h1>Class</h1>
-<form method="post" novalidate>{% csrf_token %}
-  {{ form.as_p }}
-  <button class="btn primary" type="submit">Save</button>
-</form>
-{% endblock %}
