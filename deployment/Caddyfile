@@ -1,4 +1,4 @@
-quiz.school.local {
+quiz.school.local, 192.168.1.177 {
     reverse_proxy 127.0.0.1:8000
 
     tls C:\QuizSite\certs\fullchain.pem C:\QuizSite\certs\leaf.key
