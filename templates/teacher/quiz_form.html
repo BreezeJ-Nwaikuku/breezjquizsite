@@ -4,6 +4,9 @@
 
 {% block content %}
 
+{# ============================================================
+   HEADER — title, status pill, primary actions
+   ============================================================ #}
 <header class="qe-header">
   <div class="qe-header__title">
     <p class="qe-eyebrow">{% if quiz %}Editing quiz{% else %}New quiz{% endif %}</p>
@@ -29,24 +32,29 @@
       </div>
     {% endif %}
   </div>
-
-  {% if quiz %}
-    <div class="qe-header__actions">
-      <a class="btn" href="{% url 'quizzes:question_create' quiz.id %}">
-        <span class="icon">＋</span> Add question
-      </a>
-      <button class="btn" type="button" id="open-bank-modal">+ Add from bank</button>
-      <a class="btn" href="{% url 'quizzes:assign' quiz.id %}">Assign</a>
-      <a class="btn" href="{% url 'quizzes:waiting_room_admin' quiz.id %}">
-        <span class="icon">▶</span> Waiting room
-      </a>
-      <a class="btn" href="{% url 'reports:quiz_results' quiz.id %}">Results</a>
-      <a class="btn" href="{% url 'quizzes:analytics' quiz.id %}">Analytics</a>
-    </div>
-  {% endif %}
 </header>
 
+{# ============================================================
+   GUARD: everything below needs `quiz` to exist.
+   On the create page, only the form renders.
+   ============================================================ #}
 {% if quiz %}
+
+  {# --- Action buttons --- #}
+  <div class="qe-header__actions">
+    <a class="btn" href="{% url 'quizzes:question_create' quiz.id %}">
+      <span class="icon">＋</span> Add question
+    </a>
+    <a class="btn" href="{% url 'quizzes:assign' quiz.id %}">Assign</a>
+    <a class="btn" href="{% url 'quizzes:waiting_room_admin' quiz.id %}">
+      <span class="icon">▶</span> Waiting room
+    </a>
+    <a class="btn" href="{% url 'quizzes:bulk_add_from_bank' quiz.id %}">From bank</a>
+    <a class="btn" href="{% url 'reports:quiz_results' quiz.id %}">Results</a>
+    <a class="btn" href="{% url 'quizzes:analytics' quiz.id %}">Analytics</a>
+  </div>
+
+  {# --- Publish / Unpublish / Archive --- #}
   <div class="qe-toolbar">
     <form method="post" action="{% url 'quizzes:publish' quiz.id %}" class="qe-toolbar__form">
       {% csrf_token %}
@@ -55,53 +63,104 @@
         <span class="icon">✓</span> Publish
       </button>
     </form>
-
-    <form method="post" action="{% url 'quizzes:unpublish' quiz.id %}" class="inline"
-      data-confirm="Unpublish this quiz?"
-      data-confirm-detail="Students will no longer be able to start new attempts. Existing attempts are unaffected."
-      data-confirm-ok="Unpublish">
+    <form method="post" action="{% url 'quizzes:unpublish' quiz.id %}" class="inline">
       {% csrf_token %}
-      <button class="btn" type="submit" {% if quiz.status != 'published' %}disabled{% endif %}>Unpublish</button>
+      <button class="btn" type="submit"
+        {% if quiz.status != 'published' %}disabled{% endif %}>
+        Unpublish
+      </button>
     </form>
-
-    <form method="post" action="{% url 'quizzes:archive' quiz.id %}" class="inline"
-      data-confirm="Archive this quiz?"
-      data-confirm-detail="Students will no longer see it. You can unarchive it later from the admin."
-      data-confirm-ok="Archive">
+    <form method="post" action="{% url 'quizzes:archive' quiz.id %}" class="inline">
       {% csrf_token %}
-      <button class="btn" type="submit" {% if quiz.status == 'archived' %}disabled{% endif %}>Archive</button>
+      <button class="btn" type="submit"
+        {% if quiz.status == 'archived' %}disabled{% endif %}>
+        Archive
+      </button>
     </form>
-
-    <a class="btn danger" href="{% url 'quizzes:delete' quiz.pk %}">Delete</a>
   </div>
-{% endif %}
 
+  {# --- Questions list --- #}
+  <section class="qe-card qe-card--questions">
+    <div class="qe-card__head">
+      <h2 class="qe-card__title">Questions</h2>
+      <a class="btn primary" href="{% url 'quizzes:question_create' quiz.id %}">
+        <span class="icon">＋</span> Add
+      </a>
+    </div>
+
+    {% if questions %}
+      <ol class="qe-question-list">
+        {% for q in questions %}
+          <li class="qe-question" style="--delay: {{ forloop.counter0 }};">
+            <div class="qe-question__head">
+              <span class="qe-question__num">{{ forloop.counter }}</span>
+              <span class="qe-question__pts">{{ q.points }} pt{{ q.points|pluralize }}</span>
+            </div>
+            <p class="qe-question__text">{{ q.text|truncatechars:160 }}</p>
+            <div class="qe-question__actions">
+              <a class="qe-link" href="{% url 'quizzes:question_edit' quiz.id q.id %}">Edit</a>
+              <form method="post" action="{% url 'quizzes:bank_save_from_question' quiz.id q.id %}" style="display: inline; margin: 0;">
+                {% csrf_token %}
+                <button class="qe-link" type="submit">Save to bank</button>
+              </form>
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <div class="qe-empty">
+        <div class="qe-empty__icon">✎</div>
+        <p><strong>No questions yet.</strong></p>
+        <p class="muted">Add at least one question before you can publish this quiz.</p>
+        <a class="btn primary" href="{% url 'quizzes:question_create' quiz.id %}">
+          Add your first question
+        </a>
+      </div>
+    {% endif %}
+  </section>
+
+  {# --- Bank picker modal --- #}
+  <dialog id="bank-picker-modal" class="confirm-modal" style="max-width: 720px;" aria-labelledby="bank-picker-title">
+    <div class="confirm-modal__inner" style="text-align: left; padding: 1.5rem;">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1rem;">
+        <h2 id="bank-picker-title" style="margin: 0; font-size: 1.2rem;">Add from bank</h2>
+        <button type="button" class="btn" data-bank-close aria-label="Close">×</button>
+      </div>
+
+      <input type="search" id="bank-picker-search" placeholder="Search your bank…"
+             style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--color-border); border-radius: 8px; font: inherit; margin-bottom: 1rem;">
+
+      <form method="post" action="{% url 'quizzes:bank_add_to_quiz' quiz.id %}" id="bank-picker-form">
+        {% csrf_token %}
+        <div id="bank-picker-list" style="max-height: 400px; overflow-y: auto; margin-bottom: 1rem;">
+          <p class="muted">Loading…</p>
+        </div>
+
+        <div style="display: flex; gap: 0.75rem; justify-content: space-between; align-items: center; border-top: 1px solid var(--color-border); padding-top: 1rem;">
+          <span class="muted" id="bank-picker-count">0 selected</span>
+          <div style="display: flex; gap: 0.5rem;">
+            <button type="button" class="btn" data-bank-close>Cancel</button>
+            <button type="submit" class="btn primary" id="bank-picker-submit" disabled>Add selected</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+{% endif %}   {# end of `if quiz` guard #}
+
+{# ============================================================
+   THE FORM — always renders, with or without `quiz`
+   ============================================================ #}
 <div class="qe-layout">
   <section class="qe-card qe-card--form">
     <h2 class="qe-card__title">
       {% if quiz %}Quiz settings{% else %}Quiz details{% endif %}
     </h2>
-    <p class="qe-card__hint">All fields are required unless marked optional.</p>
 
     <form method="post" novalidate class="qe-form">
       {% csrf_token %}
-
-      {% if form.non_field_errors %}
-        <div class="qe-alert qe-alert--error">{{ form.non_field_errors }}</div>
-      {% endif %}
-
-      {% for field in form %}
-        <div class="qe-field {% if field.errors %}qe-field--error{% endif %}">
-          <label for="{{ field.id_for_label }}" class="qe-label">
-            {{ field.label }}
-            {% if field.field.required %}<span class="qe-required" aria-hidden="true">*</span>{% endif %}
-          </label>
-          {{ field }}
-          {% if field.help_text %}<p class="qe-help">{{ field.help_text }}</p>{% endif %}
-          {% for error in field.errors %}<p class="qe-error">{{ error }}</p>{% endfor %}
-        </div>
-      {% endfor %}
-
+      {{ form.as_p }}
       <div class="qe-form__actions">
         <button class="btn primary" type="submit">
           {% if quiz %}Save changes{% else %}Create quiz{% endif %}
@@ -110,80 +169,7 @@
       </div>
     </form>
   </section>
-
-  {% if quiz %}
-    <section class="qe-card qe-card--questions">
-      <div class="qe-card__head">
-        <h2 class="qe-card__title">Questions</h2>
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-          <a class="btn" href="{% url 'quizzes:bank_list' %}">From bank</a>
-          <a class="btn primary" href="{% url 'quizzes:question_create' quiz.id %}">
-            <span class="icon">＋</span> Add
-          </a>
-        </div>
-      </div>
-
-      {% if questions %}
-        <ol class="qe-question-list">
-          {% for q in questions %}
-            <li class="qe-question" style="--delay: {{ forloop.counter0 }};">
-              <div class="qe-question__head">
-                <span class="qe-question__num">{{ forloop.counter }}</span>
-                <span class="qe-question__pts">{{ q.points }} pt{{ q.points|pluralize }}</span>
-              </div>
-              <p class="qe-question__text">{{ q.text|truncatechars:160 }}</p>
-              <div class="qe-question__actions" style="display: flex; gap: 0.75rem; align-items: center;">
-                <a class="qe-link" href="{% url 'quizzes:question_edit' quiz.id q.id %}">Edit</a>
-                <form method="post" action="{% url 'quizzes:bank_save_from_question' quiz.id q.id %}" style="display: inline; margin: 0;">
-                  {% csrf_token %}
-                  <button class="link" type="submit" style="background: none; border: 0; padding: 0; cursor: pointer; color: var(--color-primary); font: inherit;" title="Copy this question into your bank">
-                    Save to bank
-                  </button>
-                </form>
-              </div>
-            </li>
-          {% endfor %}
-        </ol>
-      {% else %}
-        <div class="qe-empty">
-          <div class="qe-empty__icon">✎</div>
-          <p><strong>No questions yet.</strong></p>
-          <p class="muted">Add at least one question before you can publish this quiz.</p>
-          <a class="btn primary" href="{% url 'quizzes:question_create' quiz.id %}">
-            Add your first question
-          </a>
-        </div>
-      {% endif %}
-    </section>
-  {% endif %}
 </div>
-
-<dialog id="bank-picker-modal" class="confirm-modal" style="max-width: 720px;" aria-labelledby="bank-picker-title">
-  <div class="confirm-modal__inner" style="text-align: left; padding: 1.5rem;">
-    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1rem;">
-      <h2 id="bank-picker-title" style="margin: 0; font-size: 1.2rem;">Add from bank</h2>
-      <button type="button" class="btn" data-bank-close aria-label="Close">×</button>
-    </div>
-
-    <input type="search" id="bank-picker-search" placeholder="Search your bank…"
-           style="width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--color-border); border-radius: 8px; font: inherit; margin-bottom: 1rem;">
-
-    <form method="post" action="{% url 'quizzes:bank_add_to_quiz' quiz.id %}" id="bank-picker-form">
-      {% csrf_token %}
-      <div id="bank-picker-list" style="max-height: 400px; overflow-y: auto; margin-bottom: 1rem;">
-        <p class="muted">Loading…</p>
-      </div>
-
-      <div style="display: flex; gap: 0.75rem; justify-content: space-between; align-items: center; border-top: 1px solid var(--color-border); padding-top: 1rem;">
-        <span class="muted" id="bank-picker-count">0 selected</span>
-        <div style="display: flex; gap: 0.5rem;">
-          <button type="button" class="btn" data-bank-close>Cancel</button>
-          <button type="submit" class="btn primary" id="bank-picker-submit" disabled>Add selected</button>
-        </div>
-      </div>
-    </form>
-  </div>
-</dialog>
 
 {% endblock %}
 
