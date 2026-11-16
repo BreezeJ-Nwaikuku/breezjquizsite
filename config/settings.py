@@ -16,13 +16,13 @@ SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
     raise ValueError("The DJANGO_SECRET_KEY environment variable is not set!")
 
-# Production should always have DEBUG set to False
-# DEBUG = env_bool("DJANGO_DEBUG", False)
-# config/settings.py — near the DEBUG line
-import sys
-DEBUG = os.environ.get("DEBUG", "True").lower() == "true"
-if "test" in sys.argv:
-    DEBUG = True   # tests must never use manifest static storage
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
+if not SECRET_KEY:
+    raise ValueError("The DJANGO_SECRET_KEY environment variable is not set!")
+
+# DEBUG: True in development, False in production
+DEBUG = env_bool("DJANGO_DEBUG", False)
 
 ALLOWED_HOSTS = [
     h.strip()
@@ -30,14 +30,17 @@ ALLOWED_HOSTS = [
     if h.strip()
 ]
 
-# Allow Django's test client hostname. Only matters during test runs
-# (production never sends requests to `testserver`), but Django enforces
-# ALLOWED_HOSTS in tests too, so we add it unconditionally.
+# Allow Django's test client hostname
 if "testserver" not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append("testserver")
-    
-if not ALLOWED_HOSTS and not DEBUG:
-    raise ValueError("DJANGO_ALLOWED_HOSTS must be set in production!")
+
+# CSRF trusted origins (for HTTPS + proxy)
+CSRF_TRUSTED_ORIGINS = [
+    o.strip()
+    for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
+    if o.strip()
+]
+
 
 INSTALLED_APPS = [
     "django.contrib.admin",
