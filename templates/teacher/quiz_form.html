@@ -4,9 +4,6 @@
 
 {% block content %}
 
-{# ============================================================
-   HEADER — title, status pill, primary actions
-   ============================================================ #}
 <header class="qe-header">
   <div class="qe-header__title">
     <p class="qe-eyebrow">{% if quiz %}Editing quiz{% else %}New quiz{% endif %}</p>
@@ -23,7 +20,6 @@
           <span class="qe-dot"></span>
           {{ quiz.get_status_display }}
         </span>
-
         {% if quiz.quiz_started_at %}
           <span class="qe-meta-chip">Started {{ quiz.quiz_started_at|date:"H:i" }}</span>
         {% endif %}
@@ -34,33 +30,27 @@
   </div>
 </header>
 
-{# ============================================================
-   GUARD: everything below needs `quiz` to exist.
-   On the create page, only the form renders.
-   ============================================================ #}
 {% if quiz %}
 
-  {# --- Action buttons --- #}
   <div class="qe-header__actions">
     <a class="btn" href="{% url 'quizzes:question_create' quiz.id %}">
-      <span class="icon">＋</span> Add question
+      <span class="icon">+</span> Add question
     </a>
     <a class="btn" href="{% url 'quizzes:assign' quiz.id %}">Assign</a>
     <a class="btn" href="{% url 'quizzes:waiting_room_admin' quiz.id %}">
-      <span class="icon">▶</span> Waiting room
+      <span class="icon">&gt;</span> Waiting room
     </a>
     <a class="btn" href="{% url 'quizzes:bulk_add_from_bank' quiz.id %}">From bank</a>
     <a class="btn" href="{% url 'reports:quiz_results' quiz.id %}">Results</a>
     <a class="btn" href="{% url 'quizzes:analytics' quiz.id %}">Analytics</a>
   </div>
 
-  {# --- Publish / Unpublish / Archive --- #}
   <div class="qe-toolbar">
     <form method="post" action="{% url 'quizzes:publish' quiz.id %}" class="qe-toolbar__form">
       {% csrf_token %}
       <button class="btn primary" type="submit"
         {% if quiz.status == 'published' %}disabled{% endif %}>
-        <span class="icon">✓</span> Publish
+        <span class="icon">+</span> Publish
       </button>
     </form>
     <form method="post" action="{% url 'quizzes:unpublish' quiz.id %}" class="inline">
@@ -79,12 +69,11 @@
     </form>
   </div>
 
-  {# --- Questions list --- #}
   <section class="qe-card qe-card--questions">
     <div class="qe-card__head">
       <h2 class="qe-card__title">Questions</h2>
       <a class="btn primary" href="{% url 'quizzes:question_create' quiz.id %}">
-        <span class="icon">＋</span> Add
+        <span class="icon">+</span> Add
       </a>
     </div>
 
@@ -109,7 +98,7 @@
       </ol>
     {% else %}
       <div class="qe-empty">
-        <div class="qe-empty__icon">✎</div>
+        <div class="qe-empty__icon">+</div>
         <p><strong>No questions yet.</strong></p>
         <p class="muted">Add at least one question before you can publish this quiz.</p>
         <a class="btn primary" href="{% url 'quizzes:question_create' quiz.id %}">
@@ -119,12 +108,11 @@
     {% endif %}
   </section>
 
-  {# --- Bank picker modal --- #}
   <dialog id="bank-picker-modal" class="confirm-modal" style="max-width: 720px;" aria-labelledby="bank-picker-title">
     <div class="confirm-modal__inner" style="text-align: left; padding: 1.5rem;">
       <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1rem;">
         <h2 id="bank-picker-title" style="margin: 0; font-size: 1.2rem;">Add from bank</h2>
-        <button type="button" class="btn" data-bank-close aria-label="Close">×</button>
+        <button type="button" class="btn" data-bank-close aria-label="Close">x</button>
       </div>
 
       <input type="search" id="bank-picker-search" placeholder="Search your bank…"
@@ -135,7 +123,6 @@
         <div id="bank-picker-list" style="max-height: 400px; overflow-y: auto; margin-bottom: 1rem;">
           <p class="muted">Loading…</p>
         </div>
-
         <div style="display: flex; gap: 0.75rem; justify-content: space-between; align-items: center; border-top: 1px solid var(--color-border); padding-top: 1rem;">
           <span class="muted" id="bank-picker-count">0 selected</span>
           <div style="display: flex; gap: 0.5rem;">
@@ -147,17 +134,13 @@
     </div>
   </dialog>
 
-{% endif %}   {# end of `if quiz` guard #}
+{% endif %}
 
-{# ============================================================
-   THE FORM — always renders, with or without `quiz`
-   ============================================================ #}
 <div class="qe-layout">
   <section class="qe-card qe-card--form">
     <h2 class="qe-card__title">
       {% if quiz %}Quiz settings{% else %}Quiz details{% endif %}
     </h2>
-
     <form method="post" novalidate class="qe-form">
       {% csrf_token %}
       {{ form.as_p }}
@@ -175,63 +158,42 @@
 
 {% block scripts %}
 {{ block.super }}
+{% if quiz %}
 <script>
 (function () {
-  // Stagger question cards into view
-  document.querySelectorAll('.qe-question').forEach((el, i) => {
-    el.style.animationDelay = (0.1 + i * 0.06) + 's';
-  });
-
-  // Auto-generate a hint under the form for datetime inputs
-  document.querySelectorAll('input[type="datetime-local"]').forEach((inp) => {
-    inp.addEventListener('change', () => {
-      if (inp.value) {
-        const d = new Date(inp.value);
-        inp.title = d.toLocaleString();
-      }
-    });
-  });
-})();
-
-
-(function () {
   const modal = document.getElementById('bank-picker-modal');
+  if (!modal) return;
   const openBtn = document.getElementById('open-bank-modal');
+  if (!openBtn) return;
   const closeBtns = modal.querySelectorAll('[data-bank-close]');
   const listEl = document.getElementById('bank-picker-list');
   const searchEl = document.getElementById('bank-picker-search');
   const countEl = document.getElementById('bank-picker-count');
   const submitBtn = document.getElementById('bank-picker-submit');
   const pickerUrl = "{% url 'quizzes:bank_picker_json' %}";
-
   let loadedOnce = false;
 
   function updateCount() {
     const n = listEl.querySelectorAll('input[type="checkbox"]:checked').length;
     countEl.textContent = n + ' selected';
     submitBtn.disabled = n === 0;
-    submitBtn.textContent = n > 0 ? `Add ${n} question${n === 1 ? '' : 's'}` : 'Add selected';
+    submitBtn.textContent = n > 0 ? 'Add ' + n + ' question' + (n === 1 ? '' : 's') : 'Add selected';
   }
 
   function renderQuestions(questions) {
     if (!questions.length) {
-      listEl.innerHTML = '<p class="muted">No bank questions match. <a href="{% url 'quizzes:bank_create' %}">Create one →</a></p>';
+      listEl.innerHTML = '<p class="muted">No bank questions match.</p>';
       return;
     }
-    listEl.innerHTML = questions.map(q => `
-      <label style="display: block; padding: 0.75rem; border: 1px solid var(--color-border); border-radius: 8px; margin-bottom: 0.5rem; cursor: pointer;">
-        <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
-          <input type="checkbox" name="bank_question_ids" value="${q.id}" style="margin-top: 0.25rem;">
-          <div style="flex: 1;">
-            <div style="font-weight: 600;">${escapeHtml(q.text)}</div>
-            <div class="muted" style="font-size: 0.85rem; margin-top: 0.25rem;">
-              ${q.points} pt${q.points !== 1 ? 's' : ''} · ${q.choices_count} choices
-              ${q.tags ? '· ' + escapeHtml(q.tags) : ''}
-            </div>
-          </div>
-        </div>
-      </label>
-    `).join('');
+    listEl.innerHTML = questions.map(q =>
+      '<label style="display: block; padding: 0.75rem; border: 1px solid var(--color-border); border-radius: 8px; margin-bottom: 0.5rem; cursor: pointer;">' +
+      '<div style="display: flex; gap: 0.75rem; align-items: flex-start;">' +
+      '<input type="checkbox" name="bank_question_ids" value="' + q.id + '" style="margin-top: 0.25rem;">' +
+      '<div style="flex: 1;">' +
+      '<div style="font-weight: 600;">' + escapeHtml(q.text) + '</div>' +
+      '<div class="muted" style="font-size: 0.85rem; margin-top: 0.25rem;">' + q.points + ' pt' + (q.points !== 1 ? 's' : '') + ' · ' + q.choices_count + ' choices</div>' +
+      '</div></div></label>'
+    ).join('');
     listEl.querySelectorAll('input[type="checkbox"]').forEach(cb => {
       cb.addEventListener('change', updateCount);
     });
@@ -253,7 +215,7 @@
       const data = await res.json();
       renderQuestions(data.questions);
     } catch (e) {
-      listEl.innerHTML = '<p class="muted" style="color: var(--color-danger);">Failed to load. Try again.</p>';
+      listEl.innerHTML = '<p class="muted" style="color: var(--color-danger);">Failed to load.</p>';
     }
   }
 
@@ -264,22 +226,16 @@
   });
 
   openBtn.addEventListener('click', () => {
-    if (!loadedOnce) {
-      load('');
-      loadedOnce = true;
-    }
+    if (!loadedOnce) { load(''); loadedOnce = true; }
     modal.showModal();
     searchEl.focus();
   });
 
   closeBtns.forEach(b => b.addEventListener('click', () => modal.close()));
   modal.addEventListener('cancel', (e) => { e.preventDefault(); modal.close(); });
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) modal.close();
-  });
-
+  modal.addEventListener('click', (e) => { if (e.target === modal) modal.close(); });
   updateCount();
 })();
-
 </script>
+{% endif %}
 {% endblock %}
