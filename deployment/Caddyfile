@@ -1,9 +1,7 @@
-﻿{
-    local_certs
-}
-
 quiz.school.local {
     reverse_proxy 127.0.0.1:8000
+
+    tls C:\QuizSite\certs\fullchain.pem C:\QuizSite\certs\leaf.key
 
     header {
         Strict-Transport-Security "max-age=31536000; includeSubDomains"
