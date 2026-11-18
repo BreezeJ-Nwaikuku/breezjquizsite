@@ -36,6 +36,9 @@
     <a class="btn" href="{% url 'quizzes:question_create' quiz.id %}">
       <span class="icon">+</span> Add question
     </a>
+    <a class="btn" href="{% url 'quizzes:import_questions' quiz.id %}">
+      <span class="icon">⤓</span> Import questions
+    </a>
     <a class="btn" href="{% url 'quizzes:assign' quiz.id %}">Assign</a>
     <a class="btn" href="{% url 'quizzes:waiting_room_admin' quiz.id %}">
       <span class="icon">&gt;</span> Waiting room
@@ -53,20 +56,22 @@
         <span class="icon">+</span> Publish
       </button>
     </form>
-    <form method="post" action="{% url 'quizzes:unpublish' quiz.id %}" class="inline">
-      {% csrf_token %}
-      <button class="btn" type="submit"
-        {% if quiz.status != 'published' %}disabled{% endif %}>
-        Unpublish
-      </button>
-    </form>
-    <form method="post" action="{% url 'quizzes:archive' quiz.id %}" class="inline">
-      {% csrf_token %}
-      <button class="btn" type="submit"
-        {% if quiz.status == 'archived' %}disabled{% endif %}>
-        Archive
-      </button>
-    </form>
+    <form method="post" action="{% url 'quizzes:unpublish' quiz.id %}" class="inline"
+      data-confirm="Unpublish this quiz?">
+  {% csrf_token %}
+  <button class="btn" type="submit"
+    {% if quiz.status != 'published' %}disabled{% endif %}>
+    Unpublish
+  </button>
+</form>
+    <form method="post" action="{% url 'quizzes:archive' quiz.id %}" class="inline"
+      data-confirm="Archive this quiz?">
+  {% csrf_token %}
+  <button class="btn" type="submit"
+    {% if quiz.status == 'archived' %}disabled{% endif %}>
+    Archive
+  </button>
+</form>
   </div>
 
   <section class="qe-card qe-card--questions">

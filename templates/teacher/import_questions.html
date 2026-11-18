@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Import questions — {{ quiz.title }}{% endblock %}
+{% block content %}
+<h1>Import questions — {{ quiz.title }}</h1>
+
+<p class="muted">
+  Upload a CSV with the header row exactly as:
+  <code>question,choice_1,choice_2,choice_3,choice_4,correct_index,points,explanation</code>
+</p>
+
+<div class="card" style="max-width:720px;">
+  <h2 style="margin-top:0;">CSV format</h2>
+  <ul class="muted" style="margin:0;">
+    <li><strong>question</strong> — the question text (required)</li>
+    <li><strong>choice_1</strong> … <strong>choice_4</strong> — up to 4 answers, at least 2 required</li>
+    <li><strong>correct_index</strong> — 1, 2, 3, or 4 (required, must match a non-blank choice)</li>
+    <li><strong>points</strong> — integer ≥ 1 (default 1 if blank)</li>
+    <li><strong>explanation</strong> — optional</li>
+  </ul>
+  <p style="margin-bottom:0;">
+    <a href="data:text/csv;charset=utf-8,question%2Cchoice_1%2Cchoice_2%2Cchoice_3%2Cchoice_4%2Ccorrect_index%2Cpoints%2Cexplanation%0AWhat%20is%20SQL%3F%2CStructured%20Query%20Language%2CSimple%20Question%20Language%2CStandard%20Query%20Logic%2CSequential%20Query%20Language%2C1%2C1%2CSQL%20is%20the%20standard%20language%20for%20relational%20databases."
+       download="sample-questions.csv" class="btn">
+      Download sample CSV
+    </a>
+  </p>
+</div>
+
+{% if error %}
+  <div class="msg error" role="alert" style="margin-top:1rem;">
+    {{ error }}
+  </div>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" class="card" style="margin-top:1rem; max-width:720px;">
+  {% csrf_token %}
+  <p>
+    <label for="csv_file">Choose CSV file</label>
+    <input type="file" name="csv_file" id="csv_file" accept=".csv,text/csv" required>
+  </p>
+  <p>
+    <label>
+      <input type="checkbox" name="dry_run" {% if preview or not rows %}checked{% endif %}>
+      Preview only (don't create questions yet)
+    </label>
+  </p>
+  <button class="btn primary" type="submit">Upload</button>
+  <a class="btn" href="{% url 'quizzes:edit' quiz.pk %}">Cancel</a>
+</form>
+
+{% if rows %}
+  <section class="card" style="margin-top:2rem;">
+    <h2>Preview</h2>
+    <p>
+      <span class="tag ok">{{ ready_count }} ready</span>
+      <span class="tag bad">{{ invalid_count }} invalid</span>
+      {% if skipped_count %}<span class="tag">{{ skipped_count }} skipped</span>{% endif %}
+    </p>
+
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Line</th>
+          <th>Question</th>
+          <th>Choices</th>
+          <th>Answer</th>
+          <th>Points</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+          <tr>
+            <td>{{ r.line }}</td>
+            <td>{{ r.question|truncatechars:80 }}</td>
+            <td>
+              {% for c in r.choices %}
+                <code style="display:inline-block; margin-right:4px;">{{ forloop.counter }}. {{ c|truncatechars:30 }}</code>
+              {% empty %}
+                <em>none</em>
+              {% endfor %}
+            </td>
+            <td>
+              {% if r.correct_index %}
+                <strong>#{{ r.correct_index }}</strong>
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td>{{ r.points }}</td>
+            <td>
+              {% if r.status == "ok" %}
+                <span class="tag ok">✓ Will create</span>
+              {% elif r.status == "skipped" %}
+                <span class="tag">⊘ Skipped</span> <small>{{ r.reason }}</small>
+              {% else %}
+                <span class="tag bad">✗ Invalid</span> <small>{{ r.reason }}</small>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {% if preview %}
+      <p class="muted">
+        This is a preview — nothing was created. Uncheck <strong>Preview only</strong> and upload
+        the same file again to import.
+      </p>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}
