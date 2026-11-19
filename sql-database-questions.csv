@@ -1,0 +1,51 @@
+﻿question,choice_1,choice_2,choice_3,choice_4,correct_index,points,explanation
+What does SQL stand for?,Structured Query Language,Simple Question Language,Standard Query Logic,Sequential Query Language,1,1,SQL is the standard language for relational databases.
+Which command retrieves data from a table?,SELECT,GET,FETCH,RETRIEVE,1,1,SELECT is the SQL command for retrieving rows.
+Which SQL clause filters rows?,WHERE,GROUP BY,ORDER BY,HAVING,1,1,WHERE filters before aggregation. HAVING filters after.
+What does PRIMARY KEY ensure?,Uniqueness of each row,Only positive values,Automatic sorting,Encrypted storage,1,1,A primary key uniquely identifies each row.
+What does FOREIGN KEY establish?,A relationship to another table,A backup copy,Sorting order,Index replacement,1,1,Foreign keys enforce referential integrity.
+Which command creates a table?,CREATE TABLE,MAKE TABLE,NEW TABLE,ADD TABLE,1,1,CREATE TABLE is standard DDL.
+Which command removes a table and its data permanently?,DROP TABLE,DELETE TABLE,REMOVE TABLE,ERASE TABLE,1,1,DROP removes the table entirely.
+Which command removes rows but keeps the table?,DELETE FROM,TRUNCATE,DROP,REMOVE,1,1,DELETE removes rows based on a WHERE clause.
+What does TRUNCATE do?,Removes all rows quickly,Removes the table,Drops the database,Renames the table,1,1,TRUNCATE removes all rows without logging individual deletes.
+Which clause sorts results?,ORDER BY,SORT BY,GROUP BY,ARRANGE BY,1,1,ORDER BY sorts ASC or DESC.
+Which keyword sorts ascending by default?,ASC,DESC,UP,TOP,1,1,ASC is the default order.
+How do you sort descending?,ORDER BY col DESC,ORDER BY col ASC,ORDER DESC,SORT DESC,1,1,DESC reverses the order.
+Which function counts rows?,COUNT,SUM,AVG,TOTAL,1,1,COUNT returns the number of rows.
+Which function returns the average?,AVG,MEAN,AVERAGE,MID,1,1,AVG computes the arithmetic mean.
+Which function returns the maximum value?,MAX,TOP,HIGH,GREATEST,1,1,MAX returns the largest value.
+What does GROUP BY do?,Groups rows for aggregate functions,Sorts rows,Filters rows,Joins tables,1,1,GROUP BY groups rows to apply aggregates per group.
+Which clause filters grouped results?,HAVING,WHERE,GROUP,ORDER,1,1,HAVING filters after GROUP BY.
+What is an INNER JOIN?,Returns rows with matches in both tables,Returns all rows from both,Returns only left rows,Returns only right rows,1,1,INNER JOIN returns matching rows only.
+What is a LEFT JOIN?,Returns all left rows plus matches,Returns only matching rows,Returns all right rows,Returns nothing,1,1,LEFT JOIN keeps all rows from the left table.
+What does UNION do?,Combines result sets removing duplicates,Multiplies rows,Sorts rows,Filters rows,1,1,UNION combines and deduplicates. UNION ALL keeps duplicates.
+What is a subquery?,A query inside another query,A duplicate table,An index,A view,1,1,Subqueries are queries nested inside another SQL statement.
+What does DISTINCT do?,Removes duplicate rows,Sorts rows,Filters by value,Counts rows,1,1,DISTINCT returns unique rows.
+Which data type stores whole numbers?,INTEGER,FLOAT,VARCHAR,DATE,1,1,INTEGER stores whole numbers.
+Which data type stores text of variable length?,VARCHAR,INTEGER,DATE,BOOLEAN,1,1,VARCHAR stores variable-length strings.
+What is a NULL value?,A missing or unknown value,Zero,Empty string,False,1,1,NULL represents absence of data not zero or empty string.
+How do you test for NULL?,IS NULL,= NULL,== NULL,ISNULL,1,1,Use IS NULL or IS NOT NULL never = NULL.
+What is an INDEX used for?,Speeding up lookups,Encrypting data,Backing up data,Compressing rows,1,1,Indexes accelerate query lookups.
+What does a UNIQUE constraint enforce?,No duplicate values in a column,Positive numbers,Sorting,Encryption,1,1,UNIQUE prevents duplicate values.
+Which statement adds data to a table?,INSERT INTO,ADD ROW,APPEND,PUT,1,1,INSERT INTO adds rows.
+Which statement changes existing rows?,UPDATE,MODIFY,CHANGE,ALTER,1,1,UPDATE changes rows matching a WHERE clause.
+Which statement removes specific rows?,DELETE,REMOVE,DROP,ERASE,1,1,DELETE removes rows matching WHERE.
+What does the CHECK constraint do?,Validates values against a condition,Sorts rows,Creates an index,Hides rows,1,1,CHECK enforces a boolean condition on column values.
+What is normalization?,Organizing data to reduce redundancy,Copying data,Encrypting data,Compressing tables,1,1,Normalization reduces redundancy and improves integrity.
+What is a 1NF requirement?,Atomic values in each cell,Foreign keys everywhere,No primary keys,Encrypted columns,1,1,First Normal Form requires atomic indivisible column values.
+What is a 2NF requirement?,No partial dependency on part of a composite key,No foreign keys,Encrypted values,Single table only,1,1,Second Normal Form removes partial dependencies.
+What is a 3NF requirement?,No transitive dependencies,Only one table,No indexes,All text columns,1,1,Third Normal Form removes transitive dependencies.
+What does ACID stand for?,Atomicity Consistency Isolation Durability,Accuracy Control Integrity Design,Add Change Insert Delete,Automatic Commit Immediate Delete,1,1,ACID describes transaction guarantees.
+What is a transaction?,A group of statements that succeed or fail together,A single SELECT,An index,A backup,1,1,Transactions are atomic units of work.
+How do you start a transaction?,BEGIN,BEGIN TRANSACTION,START,SET,1,1,BEGIN or BEGIN TRANSACTION starts one depending on the DB.
+How do you save a transaction?,COMMIT,SAVE,APPLY,ACCEPT,1,1,COMMIT persists changes.
+How do you undo a transaction?,ROLLBACK,UNDO,REVERT,CANCEL,1,1,ROLLBACK undoes uncommitted changes.
+What does a VIEW do?,Stores a query as a virtual table,Copies data,Encrypts data,Drops tables,1,1,Views present a stored query as a table.
+What is a stored procedure?,A reusable block of SQL code,A backup,An index,A column,1,1,Stored procedures encapsulate reusable SQL.
+What is a trigger?,Code that runs automatically on an event,A backup,An index,A column,1,1,Triggers fire on INSERT UPDATE DELETE.
+What does the LIMIT clause do?,Restricts the number of rows returned,Sorts rows,Filters rows,Groups rows,1,1,LIMIT caps the result size.
+Which SQL statement changes a table's structure?,ALTER TABLE,UPDATE TABLE,MODIFY TABLE,CHANGE TABLE,1,1,ALTER TABLE adds or drops or changes columns and constraints.
+What does the LIKE operator do?,Pattern matching on strings,Exact equality,Numeric comparison,Date arithmetic,1,1,LIKE supports percent and underscore wildcards.
+Which wildcard matches any number of characters in LIKE?,%,_,*,+,1,1,Percent matches zero or more characters; underscore matches exactly one.
+What does the IN operator do?,Checks membership in a list,Inserts rows,Joins tables,Updates rows,1,1,IN matches any value in a specified list.
+What is a JOIN condition used for?,Specifying how rows from two tables relate,Encrypting data,Sorting,Grouping,1,1,The ON clause defines the join predicate.

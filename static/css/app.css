@@ -2452,3 +2452,6 @@ h1, h2, h3 { line-height: 1.2; }
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; background: #e5e7eb; }
 }
+
+.has-violation { color: var(--color-danger); font-weight: 600; }
+.small { font-size: 0.85rem; }

@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from .models import Attempt, AttemptQuestion, Answer, ResultSnapshot
+from .models import Violation, IntegrityPolicy
 
 
 class AttemptQuestionInline(admin.TabularInline):
@@ -17,6 +18,19 @@ class AttemptAdmin(admin.ModelAdmin):
     list_filter = ("status", "quiz")
     search_fields = ("student__reg_number", "student__username", "quiz__title")
     inlines = [AttemptQuestionInline]
+
+
+
+
+@admin.register(Violation)
+class ViolationAdmin(admin.ModelAdmin):
+    list_display = ("attempt", "violation_type", "occurred_at")
+    list_filter = ("violation_type", "occurred_at")
+    search_fields = ("attempt__student__reg_number",)
+
+@admin.register(IntegrityPolicy)
+class IntegrityPolicyAdmin(admin.ModelAdmin):
+    list_display = ("quiz", "warn_on_tab_switch", "require_fullscreen", "auto_submit_after")
 
 
 admin.site.register(Answer)

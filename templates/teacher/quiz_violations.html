@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Integrity monitor — {{ quiz.title }}{% endblock %}
+{% block content %}
+<h1>Integrity monitor — {{ quiz.title }}</h1>
+<p class="muted">Live view, refreshes every 5 seconds. Total recorded violations: <strong>{{ total_violations }}</strong>.</p>
+
+<table class="table" id="violations-table">
+  <thead>
+    <tr>
+      <th>Reg number</th>
+      <th>Status</th>
+      <th>Score</th>
+      <th>Tab switches</th>
+      <th>Window blur</th>
+      <th>Fullscreen exit</th>
+      <th>Copy/paste</th>
+      <th>Right-click</th>
+      <th>Total</th>
+      <th>Recent</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><strong>{{ r.reg }}</strong></td>
+        <td>{{ r.status }}</td>
+        <td>{{ r.score|default:"—" }} / {{ r.max|default:"—" }}</td>
+        <td class="{% if r.tab_switch > 0 %}has-violation{% endif %}">{{ r.tab_switch }}</td>
+        <td class="{% if r.window_blur > 0 %}has-violation{% endif %}">{{ r.window_blur }}</td>
+        <td class="{% if r.fullscreen_exit > 0 %}has-violation{% endif %}">{{ r.fullscreen_exit }}</td>
+        <td class="{% if r.copy > 0 %}has-violation{% endif %}">{{ r.copy }}</td>
+        <td class="{% if r.right_click > 0 %}has-violation{% endif %}">{{ r.right_click }}</td>
+        <td><strong>{{ r.total }}</strong></td>
+        <td>
+          {% for v in r.recent %}
+            <div class="muted small">{{ v.occurred_at|date:"H:i:s" }} {{ v.get_violation_type_display }}</div>
+          {% endfor %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="10" class="empty">No attempts yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<p><a class="btn" href="{% url 'quizzes:edit' quiz.id %}">Back to quiz</a></p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const VIOLATIONS_URL = "{% url 'attempts:violations_json' quiz.id %}";
+async function refresh() {
+  try {
+    const r = await fetch(VIOLATIONS_URL, { credentials: "same-origin" });
+    if (!r.ok) return;
+    const data = await r.json();
+    const tbody = document.querySelector("#violations-table tbody");
+    if (!data.attempts.length) {
+      tbody.innerHTML = '<tr><td colspan="10" class="empty">No attempts yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.attempts.map(a => `
+      <tr>
+        <td><strong>${a.reg}</strong></td>
+        <td>${a.status}</td>
+        <td>—</td>
+        <td class="${a.tab_switch ? 'has-violation' : ''}">${a.tab_switch}</td>
+        <td class="${a.window_blur ? 'has-violation' : ''}">${a.window_blur}</td>
+        <td class="${a.fullscreen_exit ? 'has-violation' : ''}">${a.fullscreen_exit}</td>
+        <td class="${a.copy ? 'has-violation' : ''}">${a.copy}</td>
+        <td class="${a.right_click ? 'has-violation' : ''}">${a.right_click}</td>
+        <td><strong>${a.total}</strong></td>
+        <td></td>
+      </tr>
+    `).join("");
+  } catch (e) { /* ignore */ }
+}
+setInterval(refresh, 5000);
+</script>
+{% endblock %}

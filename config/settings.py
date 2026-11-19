@@ -247,3 +247,16 @@ LOGGING = {
         },
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# Test environment overrides
+# Tests use http://testserver/..., so SSL redirect must be OFF or every
+# request 301-redirects and fails. Overrides are skipped in production.
+# ---------------------------------------------------------------------------
+import sys
+if "test" in sys.argv:
+    DEBUG = True
+    SECURE_SSL_REDIRECT = False
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False

@@ -1,4 +1,5 @@
 from django.urls import path
+from attempts.views import quiz_violations
 
 from . import views
 
@@ -11,4 +12,6 @@ urlpatterns = [
     path("take/<uuid:quiz_id>/", views.take_attempt, name="take"),
     path("take/<uuid:quiz_id>/answer/", views.post_answer, name="answer"),
     path("take/<uuid:quiz_id>/end/", views.end_attempt, name="end"),
+    path("<uuid:quiz_id>/violation/", views.log_violation, name="log_violation"),
+path("<uuid:quiz_id>/violations/", views.quiz_violations_json, name="violations_json"),
 ]

@@ -78,6 +78,7 @@
           <div style="display: flex; gap: 0.5rem;">
             <a class="btn" href="{% url 'quizzes:waiting_room_admin' q.id %}">Room</a>
             <a class="btn" href="{% url 'reports:quiz_results' q.id %}">Results</a>
+            <a href="{% url 'reports:quiz_violations' q.id %}">Integrity</a>
             <a class="btn" href="{% url 'quizzes:analytics' q.id %}">Analytics</a>
           </div>
         </li>

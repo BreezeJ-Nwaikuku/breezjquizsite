@@ -4,6 +4,68 @@
 {% block content %}
 <section class="quiz-header">
   <h1>{{ attempt.quiz.title }}</h1>
+  <p class="banner" role="alert" id="integrity-banner">
+    <strong>Integrity monitoring is active.</strong>
+    Tab switches, window changes, copy/paste, and right-clicks are logged and visible to your teacher.
+  </p>
+  <p class="muted">Question {{ aq.position|add:"1" }} of {{ total }} · Answered {{ answered }} / {{ total }}</p>
+  <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ answered }}">
+    <span style="width:{% widthratio answered total 100 %}%"></span>
+  </div>
+  <p class="timer" id="timer" data-remaining="{{ remaining }}" aria-live="polite">Time left: <strong>{{ remaining }}s</strong></p>
+</section>
+
+<section class="card" aria-labelledby="question-text">
+  <h2 id="question-text">{{ aq.question.text }}</h2>
+</section>
+
+<form id="answer-form" method="post" action="{% url 'attempts:answer' attempt.quiz.id %}">
+  {% csrf_token %}
+  <input type="hidden" name="attempt_question_id" value="{{ aq.id }}">
+  <fieldset class="card">
+    <legend>Select one answer</legend>
+    {% for c in choices %}
+      <label class="choice">
+        <input type="radio" name="choice_id" value="{{ c.id }}">
+        <span>{{ c.text }}</span>
+      </label>
+    {% endfor %}
+  </fieldset>
+  <button class="btn primary" type="submit">Submit &amp; next</button>
+</form>
+
+<form method="post" action="{% url 'attempts:end' attempt.quiz.id %}" onsubmit="return confirm('End attempt now? You cannot resume.');">
+  {% csrf_token %}
+  <button class="btn danger" type="submit">End attempt early</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.INTEGRITY = {
+  url: "{% url 'attempts:log_violation' attempt.quiz.id %}",
+  csrf: "{{ csrf_token }}",
+  policy: {
+    warn_on_tab_switch: {{ attempt.quiz.integrity_policy.warn_on_tab_switch|yesno:"true,false"|default:"true" }},
+    require_fullscreen: {{ attempt.quiz.integrity_policy.require_fullscreen|yesno:"true,false"|default:"false" }},
+    block_copy_paste: {{ attempt.quiz.integrity_policy.block_copy_paste|yesno:"true,false"|default:"true" }},
+    block_right_click: {{ attempt.quiz.integrity_policy.block_right_click|yesno:"true,false"|default:"true" }}
+  }
+};
+</script>
+<script src="{% static 'js/integrity.js' %}" defer></script>
+<script src="{% static 'js/timer.js' %}" defer></script>
+{% endblock %}
+
+
+
+
+{% comment %} {% extends "base.html" %}
+{% load static %}
+{% block title %}Taking: {{ attempt.quiz.title }}{% endblock %}
+{% block content %}
+<section class="quiz-header">
+  <h1>{{ attempt.quiz.title }}</h1>
   <p class="muted">Question {{ aq.position|add:"1" }} of {{ total }} · Answered {{ answered }} / {{ total }}</p>
   <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ answered }}">
     <span style="width:{% widthratio answered total 100 %}%"></span>
@@ -50,4 +112,4 @@
 
 {% block scripts %}
 <script src="{% static 'js/timer.js' %}" defer></script>
-{% endblock %}
+{% endblock %} {% endcomment %}

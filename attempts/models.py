@@ -63,3 +63,57 @@ class ResultSnapshot(models.Model):
     attempt = models.OneToOneField(Attempt, on_delete=models.CASCADE, related_name="snapshot")
     payload = models.JSONField()
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class Violation(models.Model):
+    """
+    A single integrity event recorded during an attempt.
+    Logged server-side from POST /attempts/<quiz_id>/violation/ so the student
+    cannot forge another student's reg number — the attempt row identifies them.
+    """
+    class Type(models.TextChoices):
+        TAB_SWITCH = "tab_switch", "Tab switched"
+        WINDOW_BLUR = "window_blur", "Window lost focus"
+        FULLSCREEN_EXIT = "fullscreen_exit", "Exited fullscreen"
+        COPY = "copy", "Copy attempt"
+        PASTE = "paste", "Paste attempt"
+        CONTEXT_MENU = "context_menu", "Right-click"
+
+    attempt = models.ForeignKey(
+        Attempt, on_delete=models.CASCADE, related_name="violations",
+    )
+    violation_type = models.CharField(max_length=20, choices=Type.choices)
+    occurred_at = models.DateTimeField(default=timezone.now, db_index=True)
+    user_agent = models.CharField(max_length=255, blank=True)
+    detail = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["-occurred_at"]
+        indexes = [
+            models.Index(fields=["attempt", "violation_type"]),
+            models.Index(fields=["occurred_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.attempt.student.reg_number} — {self.get_violation_type_display()} @ {self.occurred_at:%H:%M:%S}"
+
+
+class IntegrityPolicy(models.Model):
+    """
+    Per-quiz anti-cheat policy. Created automatically when a quiz is published,
+    editable from the quiz edit page.
+    """
+    quiz = models.OneToOneField(
+        "quizzes.Quiz", on_delete=models.CASCADE, related_name="integrity_policy",
+    )
+    warn_on_tab_switch = models.BooleanField(default=True)
+    require_fullscreen = models.BooleanField(default=False)
+    block_copy_paste = models.BooleanField(default=True)
+    block_right_click = models.BooleanField(default=True)
+    auto_submit_after = models.PositiveIntegerField(
+        default=0,
+        help_text="Auto-submit after this many tab_switch violations. 0 = never.",
+    )
+
+    def __str__(self):
+        return f"Policy for {self.quiz.title}"
