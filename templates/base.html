@@ -151,8 +151,8 @@
 
   <script src="{% static 'js/app.js' %}" defer></script>
 <script src="{% static 'js/confirm-modal.js' %}" defer></script>
-<script src="{% static 'js/toast.js' %}" defer></script>
-<script src="{% static 'js/notifications.js' %}" defer></script>
+{% comment %} <script src="{% static 'js/toast.js' %}" defer></script> {% endcomment %}
+{% comment %} <script src="{% static 'js/notifications.js' %}?v=2" defer></script> {% endcomment %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

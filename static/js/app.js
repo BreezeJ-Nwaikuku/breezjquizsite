@@ -6,4 +6,5 @@ document.addEventListener('invalid', (e) => { e.target.classList.add('invalid');
   s.src = '/static/js/confirm-modal.js';
   s.defer = true;
   document.head.appendChild(s);
+  
 })();

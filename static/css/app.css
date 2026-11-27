@@ -2455,3 +2455,10 @@ h1, h2, h3 { line-height: 1.2; }
 
 .has-violation { color: var(--color-danger); font-weight: 600; }
 .small { font-size: 0.85rem; }
+
+/* Forcefully hide any toast popups */
+.toast-container, 
+#toast-container, 
+.toast {
+    display: none !important;
+}
