@@ -185,6 +185,16 @@ AXES_HTTP_RESPONSE_CODE = 429
 LOG_DIR = BASE_DIR / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
+
+
+import logging
+import os
+from pathlib import Path
+
+# Create logs dir if it doesn't exist
+LOG_DIR = BASE_DIR / "logs"
+os.makedirs(LOG_DIR, exist_ok=True)
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -208,6 +218,8 @@ LOGGING = {
             "encoding": "utf-8",
             "formatter": "verbose",
             "delay": True,
+            # THIS LINE PREVENTS THE CRASH ON WINDOWS:
+            "errors": "backslashreplace", 
         },
         "error_file": {
             "class": "logging.handlers.TimedRotatingFileHandler",
@@ -218,6 +230,7 @@ LOGGING = {
             "formatter": "verbose",
             "delay": True,
             "level": "ERROR",
+            "errors": "backslashreplace",
         },
     },
     "root": {
@@ -250,8 +263,81 @@ LOGGING = {
             "level": "INFO",
             "propagate": False,
         },
+        # --- ADD THIS BLOCK TO SILENCE WAITRESS ---
+        "waitress": {
+            "handlers": ["console"], # Only log to console, not file
+            "level": "INFO",
+            "propagate": False,
+        },
     },
 }
+# LOGGING = {
+#     "version": 1,
+#     "disable_existing_loggers": False,
+#     "formatters": {
+#         "verbose": {
+#             "format": "{levelname} {asctime} {name} [pid:{process}] {message}",
+#             "style": "{",
+#             "datefmt": "%Y-%m-%d %H:%M:%S",
+#         },
+#     },
+#     "handlers": {
+#         "console": {
+#             "class": "logging.StreamHandler",
+#             "formatter": "verbose",
+#         },
+#         "file": {
+#             "class": "logging.handlers.TimedRotatingFileHandler",
+#             "filename": str(LOG_DIR / "quiz.log"),
+#             "when": "midnight",
+#             "backupCount": 14,
+#             "encoding": "utf-8",
+#             "formatter": "verbose",
+#             "delay": True,
+#         },
+#         "error_file": {
+#             "class": "logging.handlers.TimedRotatingFileHandler",
+#             "filename": str(LOG_DIR / "error.log"),
+#             "when": "midnight",
+#             "backupCount": 30,
+#             "encoding": "utf-8",
+#             "formatter": "verbose",
+#             "delay": True,
+#             "level": "ERROR",
+#         },
+#     },
+#     "root": {
+#         "handlers": ["console", "file"],
+#         "level": "WARNING",
+#     },
+#     "loggers": {
+#         "django": {
+#             "handlers": ["console", "file"],
+#             "level": "INFO",
+#             "propagate": False,
+#         },
+#         "django.security": {
+#             "handlers": ["console", "file", "error_file"],
+#             "level": "WARNING",
+#             "propagate": False,
+#         },
+#         "django.request": {
+#             "handlers": ["console", "file", "error_file"],
+#             "level": "ERROR",
+#             "propagate": False,
+#         },
+#         "axes": {
+#             "handlers": ["console", "file"],
+#             "level": "WARNING",
+#             "propagate": False,
+#         },
+#         "apps": {
+#             "handlers": ["console", "file"],
+#             "level": "INFO",
+#             "propagate": False,
+#         },
+#     },
+# }
 
 
 # ---------------------------------------------------------------------------
