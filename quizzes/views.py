@@ -43,48 +43,48 @@ def quiz_create(request):
     return render(request, "teacher/quiz_form.html", {"form": form})
 
 
-from .models import BankQuestion, Question, Choice
 import random
+from django.db.models import Max
+from .models import BankQuestion, Question, Choice
 
 @login_required
-def add_random_from_bank(request, quiz_pk):
+def quiz_add_from_bank(request, quiz_pk):
     quiz = get_object_or_404(Quiz, pk=quiz_pk)
     if not _owns_or_admin(request.user, quiz):
         raise PermissionDenied
 
     if request.method == "POST":
-        count = int(request.POST.get("count", 5))
-        tag = request.POST.get("tag", "").strip()
-        
-        # Fetch owner's active bank questions
-        pool = list(BankQuestion.objects.filter(owner=quiz.owner, is_active=True))
-        if tag:
-            pool = [q for q in pool if tag.lower() in q.tags.lower()]
+        # Check if the user clicked the "Randomize" button
+        if "randomize" in request.POST:
+            count = int(request.POST.get("count", 5))
+            tag = request.POST.get("tag", "").strip()
             
-        if len(pool) < count:
-            messages.error(request, f"Not enough questions in bank. Requested {count}, found {len(pool)}.")
+            pool = list(BankQuestion.objects.filter(owner=quiz.owner, is_active=True))
+            if tag:
+                pool = [q for q in pool if tag.lower() in q.tags.lower()]
+                
+            if len(pool) < count:
+                messages.error(request, f"Not enough questions. Requested {count}, found {len(pool)}.")
+                return redirect("quizzes:add_from_bank", quiz_pk=quiz.pk)
+
+            selected = random.sample(pool, count)
+            
+            # Determine next order number
+            next_order = (Question.objects.filter(quiz=quiz).aggregate(Max('order'))['order__max'] or 0) + 1
+
+            for bq in selected:
+                new_q = Question.objects.create(
+                    quiz=quiz, text=bq.text, explanation=bq.explanation, points=bq.points, order=next_order
+                )
+                for bc in bq.choices.all():
+                    Choice.objects.create(
+                        question=new_q, text=bc.text, is_correct=bc.is_correct, order=bc.order
+                    )
+                next_order += 1
+
+            messages.success(request, f"Successfully imported {count} random questions.")
             return redirect("quizzes:edit", pk=quiz.pk)
 
-        selected = random.sample(pool, count)
-        
-        # Determine next order number
-        from django.db.models import Max
-        next_order = (Question.objects.filter(quiz=quiz).aggregate(Max('order'))['order__max'] or 0) + 1
-
-        for bq in selected:
-            # Create the quiz question
-            new_q = Question.objects.create(
-                quiz=quiz, text=bq.text, explanation=bq.explanation, points=bq.points, order=next_order
-            )
-            # Copy choices
-            for bc in bq.choices.all():
-                Choice.objects.create(
-                    question=new_q, text=bc.text, is_correct=bc.is_correct, order=bc.order
-                )
-            next_order += 1
-
-        messages.success(request, f"Successfully imported {count} random questions from the bank.")
-        return redirect("quizzes:edit", pk=quiz.pk)
     
 
 @login_required

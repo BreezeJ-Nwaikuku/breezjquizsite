@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Add from bank — {{ quiz.title }}{% endblock %}
+
 {% block content %}
-<div style="display:flex; align-items:baseline; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+<div style="display:flex; align-items:baseline; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-bottom: 1.5rem;">
   <div>
     <h1 style="margin:0;">Add from bank</h1>
     <p class="muted" style="margin:0.25rem 0 0;">
@@ -11,8 +12,28 @@
   <a class="btn" href="{% url 'quizzes:edit' quiz.pk %}">← Back to quiz</a>
 </div>
 
-{# ---- Search / tag filters ---- #}
-<form method="get" class="row" style="gap:0.5rem; margin-block:1.5rem; align-items:center;">
+{# --- AUTO RANDOMIZER FORM --- #}
+<div class="card" style="margin-bottom: 2rem; background: #f8fafc; border: 1px solid var(--color-primary);">
+  <h3>🎲 Auto-Randomize from Bank</h3>
+  <p class="muted">Let the system pick random questions for you.</p>
+  <form method="post" class="row">
+    {% csrf_token %}
+    <div>
+      <label>How many questions?</label>
+      <input type="number" name="count" value="5" min="1" style="width: 80px;" required>
+    </div>
+    <div>
+      <label>Filter by tag (optional)</label>
+      <input type="text" name="tag" placeholder="e.g. math">
+    </div>
+    <div style="align-self: flex-end;">
+      <button type="submit" name="randomize" value="1" class="btn primary">Auto-Import</button>
+    </div>
+  </form>
+</div>
+
+{# --- SEARCH FILTER --- #}
+<form method="get" class="row" style="gap:0.5rem; margin-block:1rem; align-items:center;">
   <input name="q" value="{{ q }}" placeholder="Search text, tags, explanation…" style="flex:1; min-width:200px; padding:0.5rem 0.75rem; border:1px solid var(--color-border); border-radius:8px; font:inherit;">
   <button class="btn primary" type="submit">Search</button>
   {% if q or tag %}
@@ -20,6 +41,7 @@
   {% endif %}
 </form>
 
+{# --- MANUAL SELECTION FORM --- #}
 {% if not bank_count %}
   {% include "includes/empty_state.html" with icon="quiz" title="Your bank is empty" message="Save questions to your bank first, then you can pick them here." %}
 {% else %}
@@ -62,17 +84,19 @@
     </div>
   </form>
 {% endif %}
+{% endblock %}
 
+{# --- JAVASCRIPT MOVED OUTSIDE CONTENT BLOCK --- #}
 {% block scripts %}
 <script>
 function updateCount() {
   const n = document.querySelectorAll('input[name="selected"]:checked').length;
-  document.getElementById('sel-count').textContent = n + ' selected';
+  const el = document.getElementById('sel-count');
+  if (el) el.textContent = n + ' selected';
 }
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('input[name="selected"]').forEach(c => c.addEventListener('change', updateCount));
   updateCount();
 });
 </script>
-{% endblock %}
 {% endblock %}
