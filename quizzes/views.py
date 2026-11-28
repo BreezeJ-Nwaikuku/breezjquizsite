@@ -43,6 +43,50 @@ def quiz_create(request):
     return render(request, "teacher/quiz_form.html", {"form": form})
 
 
+from .models import BankQuestion, Question, Choice
+import random
+
+@login_required
+def add_random_from_bank(request, quiz_pk):
+    quiz = get_object_or_404(Quiz, pk=quiz_pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
+
+    if request.method == "POST":
+        count = int(request.POST.get("count", 5))
+        tag = request.POST.get("tag", "").strip()
+        
+        # Fetch owner's active bank questions
+        pool = list(BankQuestion.objects.filter(owner=quiz.owner, is_active=True))
+        if tag:
+            pool = [q for q in pool if tag.lower() in q.tags.lower()]
+            
+        if len(pool) < count:
+            messages.error(request, f"Not enough questions in bank. Requested {count}, found {len(pool)}.")
+            return redirect("quizzes:edit", pk=quiz.pk)
+
+        selected = random.sample(pool, count)
+        
+        # Determine next order number
+        from django.db.models import Max
+        next_order = (Question.objects.filter(quiz=quiz).aggregate(Max('order'))['order__max'] or 0) + 1
+
+        for bq in selected:
+            # Create the quiz question
+            new_q = Question.objects.create(
+                quiz=quiz, text=bq.text, explanation=bq.explanation, points=bq.points, order=next_order
+            )
+            # Copy choices
+            for bc in bq.choices.all():
+                Choice.objects.create(
+                    question=new_q, text=bc.text, is_correct=bc.is_correct, order=bc.order
+                )
+            next_order += 1
+
+        messages.success(request, f"Successfully imported {count} random questions from the bank.")
+        return redirect("quizzes:edit", pk=quiz.pk)
+    
+
 @login_required
 def quiz_edit(request, pk):
     quiz = get_object_or_404(Quiz, pk=pk)
@@ -683,6 +727,30 @@ def bank_add_to_quiz(request, pk):
 
     return redirect("quizzes:edit", pk=quiz.pk)
 
+
+from django.views.decorators.http import require_POST
+
+@login_required
+@require_POST
+def quiz_bulk_action(request):
+    if not (request.user.is_teacher or request.user.is_admin):
+        raise PermissionDenied
+    
+    action = request.POST.get("action")
+    quiz_ids = request.POST.getlist("quiz_ids")
+    
+    qs = Quiz.objects.filter(id__in=quiz_ids)
+    if not request.user.is_admin:
+        qs = qs.filter(owner=request.user)
+
+    if action == "archive":
+        qs.update(status=Quiz.Status.ARCHIVED)
+        messages.success(request, f"{qs.count()} quizzes archived.")
+    elif action == "delete":
+        qs.update(deleted_at=timezone.now())
+        messages.success(request, f"{qs.count()} quizzes moved to trash.")
+        
+    return redirect("quizzes:list")
 
 @login_required
 def quiz_bulk_add_from_bank(request, pk):

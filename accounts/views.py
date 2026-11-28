@@ -197,3 +197,19 @@ def _reg_to_username(reg_number: str) -> str:
     while "__" in out:
         out = out.replace("__", "_")
     return out[:150] or f"user_{id(reg_number)}"
+
+
+from django.contrib.admin.views.decorators import staff_member_required
+from .forms import BulkStudentUploadForm
+
+@staff_member_required
+def bulk_import_students(request):
+    if request.method == "POST":
+        form = BulkStudentUploadForm(request.POST, request.FILES)
+        if form.is_valid():
+            count = form.save()
+            messages.success(request, f"Successfully imported {count} students and generated login links.")
+            return redirect("admin:accounts_user_changelist")
+    else:
+        form = BulkStudentUploadForm()
+    return render(request, "accounts/bulk_import.html", {"form": form})

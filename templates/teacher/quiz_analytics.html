@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Analytics — {{ quiz.title }}</h1>
 
-{% if not analytics %}
+{% if not questions_data %}
   {% include "includes/empty_state.html" with icon="attempt" title="No data yet" message="Analytics appear once students have completed attempts on this quiz." %}
 {% else %}
 
@@ -11,17 +11,11 @@
   <div class="row" style="gap: 1rem; margin-block: 1.5rem;">
     <div class="card" style="flex: 1; min-width: 140px; text-align: center;">
       <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--color-muted);">Questions</div>
-      <div style="font-size: 2rem; font-weight: 700; margin-top: 0.25rem;">{{ total_questions }}</div>
-    </div>
-    <div class="card" style="flex: 1; min-width: 140px; text-align: center;">
-      <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--color-muted);">Overall rate</div>
-      <div style="font-size: 2rem; font-weight: 700; margin-top: 0.25rem; color: {% if overall_rate >= 0.7 %}#16a34a{% elif overall_rate >= 0.4 %}#d97706{% else %}#dc2626{% endif %};">
-        {% widthratio overall_rate 1 100 %}%
-      </div>
+      <div style="font-size: 2rem; font-weight: 700; margin-top: 0.25rem;">{{ questions_data|length }}</div>
     </div>
     <div class="card" style="flex: 1; min-width: 140px; text-align: center;">
       <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--color-muted);">Attempts</div>
-      <div style="font-size: 2rem; font-weight: 700; margin-top: 0.25rem;">{{ analytics.0.total_attempts|default:0 }}</div>
+      <div style="font-size: 2rem; font-weight: 700; margin-top: 0.25rem;">{{ total_completed }}</div>
     </div>
   </div>
 
@@ -37,46 +31,53 @@
       </tr>
     </thead>
     <tbody>
-      {% for a in analytics %}
-        {% with pct=a.correct_rate|floatformat:2 %}
-        {% widthratio a.correct_rate 1 100 as rate_pct %}
+      {% for item in questions_data %}
         <tr>
-          <td><strong>{{ a.position }}</strong></td>
-          <td>{{ a.text|truncatechars:120 }}</td>
+          <td><strong>{{ item.question.order }}</strong></td>
           <td>
-            <div class="analytics-bar" title="{{ rate_pct }}% correct">
+            {{ item.question.text|truncatechars:120 }}
+            {% if item.is_troublesome %}
+              <span class="tag bad" style="margin-left: 8px; font-size: 0.7rem;" title="Less than 40% of students got this right">Needs Review</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="analytics-bar" title="{{ item.percentage }}% correct">
               <div class="analytics-bar__fill
-                {% if a.correct_rate >= 0.7 %}analytics-bar__fill--good
-                {% elif a.correct_rate >= 0.4 %}analytics-bar__fill--fair
+                {% if item.percentage >= 70 %}analytics-bar__fill--good
+                {% elif item.percentage >= 40 %}analytics-bar__fill--fair
                 {% else %}analytics-bar__fill--bad{% endif %}"
-                style="width: {{ rate_pct }}%;"></div>
-              <span class="analytics-bar__label">{{ rate_pct }}%</span>
+                style="width: {{ item.percentage }}%;"></div>
+              <span class="analytics-bar__label">{{ item.percentage }}%</span>
             </div>
             <div class="muted" style="font-size: 0.75rem; margin-top: 0.25rem;">
-              {{ a.correct_count }} correct / {{ a.total_attempts }}
+              {{ item.correct_count }} correct / {{ item.total_answered }}
             </div>
           </td>
-          <td>{{ a.answered_count }} / {{ a.total_attempts }}</td>
-            {% if a.avg_seconds %}{{ a.avg_seconds|floatformat:0 }}s
-            {% else %}<span class="muted">—</span>{% endif %}
+          <td>{{ item.total_answered }} / {{ total_completed }}</td>
+          <td>
+            {% if item.avg_seconds %}
+              {{ item.avg_seconds }}s
+            {% else %}
+              <span class="muted">—</span>
+            {% endif %}
           </td>
         </tr>
 
         {# Choice distribution — nested <tr> for detail row #}
-        {% if a.choice_distribution %}
+        {% if item.choice_distribution %}
           <tr class="analytics-detail-row">
             <td></td>
             <td colspan="4">
               <div class="choice-dist">
-                {% for c in a.choice_distribution %}
+                {% for c in item.choice_distribution %}
                   <div class="choice-dist__item {% if c.is_correct %}choice-dist__item--correct{% endif %}">
                     <div class="choice-dist__label">
                       {% if c.is_correct %}<strong>{{ c.choice.text }}</strong> ✓{% else %}{{ c.choice.text }}{% endif %}
                     </div>
                     <div class="choice-dist__bar-wrap">
                       <div class="choice-dist__bar"
-                           style="width: {% widthratio c.percent 1 100 %}%;"
-                           title="{{ c.count }} student{{ c.count|pluralize }} ({% widthratio c.percent 1 100 %}%)"></div>
+                           style="width: {{ c.percent }}%;"
+                           title="{{ c.count }} student{{ c.count|pluralize }} ({{ c.percent }}%)"></div>
                       <span class="choice-dist__count">{{ c.count }}</span>
                     </div>
                   </div>
@@ -85,7 +86,6 @@
             </td>
           </tr>
         {% endif %}
-        {% endwith %}
       {% endfor %}
     </tbody>
   </table>

@@ -71,3 +71,37 @@ class CsvUploadForm(forms.Form):
         required=False, initial=True,
         help_text="Uncheck to actually import. Highly recommended to preview first.",
     )
+
+
+import csv
+import io
+from django import forms
+from .models import User, StudentAccessToken
+
+class BulkStudentUploadForm(forms.Form):
+    csv_file = forms.FileField(help_text="CSV format: reg_number,first_name,last_name")
+
+    def save(self):
+        data = self.cleaned_data['csv_file'].read().decode('utf-8')
+        reader = csv.DictReader(io.StringIO(data))
+        created = 0
+        for row in reader:
+            reg = row.get('reg_number', '').strip()
+            if not reg: continue
+            
+            user, created_flag = User.objects.get_or_create(
+                reg_number=reg,
+                defaults={
+                    'username': reg.replace('/', '_').lower(),
+                    'first_name': row.get('first_name', ''),
+                    'last_name': row.get('last_name', ''),
+                    'role': User.Role.STUDENT,
+                    'created_by_admin': True
+                }
+            )
+            if created_flag:
+                user.set_unusable_password()
+                user.save()
+                StudentAccessToken.objects.create(student=user)
+                created += 1
+        return created

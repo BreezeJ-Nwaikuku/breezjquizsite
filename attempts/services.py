@@ -2,10 +2,14 @@ import random
 
 from django.db import transaction
 from django.utils import timezone
+from django.conf import settings
+from django.db.models import Max
 
 from classrooms.models import ClassMembership
 from .models import Attempt, AttemptQuestion, Answer, ResultSnapshot
 from quizzes.models import Quiz, Choice, Assignment
+from audit.services import log as audit_log
+from audit.models import AuditAction
 
 
 def quizzes_visible_to_student(student):
@@ -28,15 +32,14 @@ def quizzes_visible_to_student(student):
     ).distinct()
 
 
-def build_attempt(student, quiz):
+def build_attempt(student, quiz, request=None):
     """
     Create an in-progress attempt, or return the existing one.
     Enforces:
       - quiz published, in window, assigned
       - quiz has been started by the teacher (quiz_started_at) — B2/admin gate
       - attempt limit not exceeded
-    No question timer starts here; start_current_question() is called by the
-    take view the first time the student loads the question (B2).
+      - single-session enforcement (kicks old devices)
     """
     now = timezone.now()
     if quiz.status != Quiz.Status.PUBLISHED:
@@ -61,14 +64,34 @@ def build_attempt(student, quiz):
         existing = Attempt.objects.select_for_update().filter(
             student=student, quiz=quiz, status=Attempt.Status.IN_PROGRESS,
         ).first()
+        
         if existing:
-            return existing
+            # SINGLE-SESSION ENFORCEMENT
+            # If request is provided and session keys don't match, finalize the old attempt.
+            if request and existing.session_key and existing.session_key != request.session.session_key:
+                finalize_attempt(existing)
+                # Fall through to create a new attempt
+            else:
+                return existing
 
         used = Attempt.objects.filter(student=student, quiz=quiz).count()
         if used >= quiz.attempt_limit:
             raise PermissionError("Attempt limit reached.")
 
-        attempt = Attempt.objects.create(student=student, quiz=quiz)
+        # Get IP and Session
+        ip = request.META.get('REMOTE_ADDR') if request else None
+        sess_key = request.session.session_key if request else None
+        if request and not sess_key:
+            request.session.save()
+            sess_key = request.session.session_key
+
+        attempt = Attempt.objects.create(
+            student=student, 
+            quiz=quiz,
+            ip_address=ip,
+            session_key=sess_key
+        )
+        
         qs = list(quiz.questions.order_by("order", "id"))
         if quiz.randomize_questions:
             random.shuffle(qs)
@@ -176,11 +199,6 @@ def finalize_attempt(attempt):
         return attempt
 
 
-from django.conf import settings
-from audit.services import log as audit_log
-from audit.models import AuditAction
-
-
 def check_and_recover(attempt, aq):
     """
     If `aq.deadline` has passed, but within the recovery grace window,
@@ -196,13 +214,11 @@ def check_and_recover(attempt, aq):
     grace_seconds = getattr(settings, "QUIZ_RECOVERY_GRACE_SECONDS", 90)
     extension_seconds = getattr(settings, "QUIZ_RECOVERY_EXTENSION_SECONDS", 60)
 
-    # How long ago did the deadline pass?
     seconds_past = (now - aq.deadline).total_seconds()
 
     if seconds_past > grace_seconds:
         return ("expired", None)
 
-    # Extension granted — but only once per question
     if getattr(aq, "_recovery_extended", False):
         return ("expired", None)
 
@@ -210,7 +226,6 @@ def check_and_recover(attempt, aq):
     aq.deadline = new_deadline
     aq.save(update_fields=["deadline"])
 
-    # Log the recovery
     audit_log(
         action=AuditAction.ATTEMPT_RECOVERED,
         target_type="attempts.AttemptQuestion",
@@ -234,34 +249,7 @@ def check_and_recover(attempt, aq):
 
 
 def compute_time_analytics(attempt):
-    """
-    Compute per-question time analytics for a completed attempt.
-
-    Returns a dict:
-        {
-            "total_seconds": int,
-            "avg_seconds": float | None,
-            "per_question": [
-                {
-                    "position": int,
-                    "text": str,
-                    "seconds_spent": float,
-                    "allowed_seconds": int,
-                    "over_time": bool,      # exceeded the allowed time
-                    "rushed": bool,         # answered in < 3 seconds
-                    "unanswered": bool,     # no answer recorded
-                    "percent_of_budget": float,  # seconds_spent / allowed_seconds
-                },
-                ...
-            ],
-            "slowest_position": int | None,
-            "slowest_seconds": float | None,
-            "pacing_label": str,   # "Adequately paced" / "Rushed" / "Struggled" / "Mixed"
-        }
-    """
-    from .models import AttemptQuestion, Answer
-    from quizzes.models import Quiz
-
+    """Compute per-question time analytics for a completed attempt."""
     quiz = attempt.quiz
     allowed = quiz.question_time_seconds
 
@@ -282,13 +270,10 @@ def compute_time_analytics(attempt):
 
         if aq.started_at and aq.answered_at:
             secs = (aq.answered_at - aq.started_at).total_seconds()
-            # If it's negative (clock skew), treat as 0
             secs = max(0.0, secs)
             total += secs
             seconds_list.append(secs)
-            # More than allowed + 1s tolerance = timer expired
             over_time = secs > allowed + 1
-            # Very fast answer (< 3s) = rushed
             rushed = secs < 3
 
             if over_time:
@@ -300,7 +285,7 @@ def compute_time_analytics(attempt):
             unanswered_count += 1
 
         per_question.append({
-            "position": aq.position + 1,  # 1-indexed for display
+            "position": aq.position + 1,
             "text": aq.question.text if aq.question else "",
             "seconds_spent": round(secs, 1),
             "allowed_seconds": allowed,
@@ -312,7 +297,6 @@ def compute_time_analytics(attempt):
 
     avg = (total / len(seconds_list)) if seconds_list else None
 
-    # Identify slowest question (excluding unanswered)
     slowest = max(
         (q for q in per_question if not q["unanswered"]),
         key=lambda q: q["seconds_spent"],
@@ -321,7 +305,6 @@ def compute_time_analytics(attempt):
     slowest_position = slowest["position"] if slowest else None
     slowest_seconds = slowest["seconds_spent"] if slowest else None
 
-    # Pacing label
     total_answered = len(seconds_list)
     if total_answered == 0:
         pacing_label = "Not taken"

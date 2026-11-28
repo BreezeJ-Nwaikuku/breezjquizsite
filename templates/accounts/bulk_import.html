@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Bulk Import Students</h1>
+<form method="post" enctype="multipart/form-data" class="card">
+  {% csrf_token %}
+  <p>Upload a CSV file with columns: <code>reg_number,first_name,last_name</code></p>
+  {{ form.as_p }}
+  <button type="submit" class="btn primary">Upload & Generate Links</button>
+</form>
+{% endblock %}

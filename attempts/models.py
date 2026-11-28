@@ -24,6 +24,9 @@ class Attempt(models.Model):
     score = models.IntegerField(null=True, blank=True)
     max_score = models.IntegerField(null=True, blank=True)
 
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    session_key = models.CharField(max_length=40, null=True, blank=True, help_text="To enforce single-device login")
+
     class Meta:
         indexes = [
             models.Index(fields=["student", "status"]),

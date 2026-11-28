@@ -36,6 +36,12 @@
     <a class="btn" href="{% url 'quizzes:question_create' quiz.id %}">
       <span class="icon">+</span> Add question
     </a>
+    <form method="post" action="{% url 'quizzes:add_random_from_bank' quiz.id %}" style="display:inline-block; margin-left: 10px;">
+      {% csrf_token %}
+      <input type="number" name="count" value="5" min="1" style="width: 60px;" required>
+      <input type="text" name="tag" placeholder="tag (optional)" style="width: 100px;">
+      <button class="btn" type="submit">Import Random from Bank</button>
+    </form>
     <a class="btn" href="{% url 'quizzes:import_questions' quiz.id %}">
       <span class="icon">⤓</span> Import questions
     </a>

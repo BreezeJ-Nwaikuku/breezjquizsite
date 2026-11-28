@@ -38,10 +38,48 @@
   {% csrf_token %}
   <button class="btn danger" type="submit">End attempt early</button>
 </form>
+
+<!-- Floating Calculator -->
+<div id="calculator" style="display:none; position:fixed; bottom:20px; right:20px; background:white; padding:15px; border-radius:10px; box-shadow:0 4px 15px rgba(0,0,0,0.2); z-index:1000; width:220px; border: 1px solid #ccc;">
+  <input type="text" id="calc-display" style="width:100%; margin-bottom:10px; text-align:right; font-size:1.2rem; padding:5px;" readonly>
+  <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:5px;">
+    <button type="button" onclick="calc('7')">7</button>
+    <button type="button" onclick="calc('8')">8</button>
+    <button type="button" onclick="calc('9')">9</button>
+    <button type="button" onclick="calc('/')">/</button>
+    <button type="button" onclick="calc('4')">4</button>
+    <button type="button" onclick="calc('5')">5</button>
+    <button type="button" onclick="calc('6')">6</button>
+    <button type="button" onclick="calc('*')">*</button>
+    <button type="button" onclick="calc('1')">1</button>
+    <button type="button" onclick="calc('2')">2</button>
+    <button type="button" onclick="calc('3')">3</button>
+    <button type="button" onclick="calc('-')">-</button>
+    <button type="button" onclick="calc('0')">0</button>
+    <button type="button" onclick="calc('.')">.</button>
+    <button type="button" onclick="calc('=')">=</button>
+    <button type="button" onclick="calc('+')">+</button>
+  </div>
+  <button type="button" onclick="document.getElementById('calc-display').value = ''" style="width:100%; margin-top:5px;">Clear</button>
+</div>
+
+<button type="button" onclick="document.getElementById('calculator').style.display='block'; this.style.display='none';" style="position:fixed; bottom:20px; right:20px; z-index:999; border-radius:50%; width:50px; height:50px; font-size:20px; box-shadow:0 4px 10px rgba(0,0,0,0.2);">🧮</button>
+
 {% endblock %}
 
 {% block scripts %}
 <script>
+
+function calc(val) {
+  const display = document.getElementById('calc-display');
+  if (val === '=') {
+    try { display.value = eval(display.value); } catch { display.value = 'Error'; }
+  } else {
+    display.value += val;
+  }
+}
+
+
 window.INTEGRITY = {
   url: "{% url 'attempts:log_violation' attempt.quiz.id %}",
   csrf: "{{ csrf_token }}",

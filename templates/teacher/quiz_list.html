@@ -6,27 +6,56 @@
   <a class="btn primary" href="{% url 'quizzes:create' %}">New quiz</a>
   <a class="btn" href="{% url 'quizzes:trash' %}">Trash</a>
 </p>
-<table class="table">
-  <thead><tr><th>Title</th><th>Owner</th><th>Status</th><th></th></tr></thead>
-  <tbody>
-    {% for q in quizzes %}
-      <tr>
-        <td>{{ q.title }}</td>
-        <td>{{ q.owner.reg_number|default:q.owner.username }}</td>
-        <td>{{ q.get_status_display }}</td>
-        <td>
-          <a href="{% url 'quizzes:edit' q.id %}">Edit</a> ·
-          <a href="{% url 'reports:quiz_results' q.id %}">Results</a>
-        </td>
-      </tr>
-    {% empty %}
-      <tr>
-  <td colspan="4" style="padding: 0;">
+
+{% if quizzes %}
+  <!-- Bulk Action Form -->
+  <form method="post" action="{% url 'quizzes:bulk_action' %}">
+    {% csrf_token %}
+    
+    <div class="row" style="margin-bottom: 1rem; align-items: center;">
+      <select name="action" class="btn" required>
+        <option value="">-- Bulk Action --</option>
+        <option value="archive">Archive Selected</option>
+        <option value="delete">Delete Selected</option>
+      </select>
+      <button type="submit" class="btn danger" onclick="return confirm('Apply this action to the selected quizzes?')">Apply</button>
+    </div>
+    
+    <table class="table">
+      <thead>
+        <tr>
+          <th style="width: 40px;">
+            <input type="checkbox" onclick="document.querySelectorAll('input[name=quiz_ids]').forEach(c => c.checked = this.checked)" aria-label="Select all quizzes">
+          </th>
+          <th>Title</th>
+          <th>Owner</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for q in quizzes %}
+          <tr>
+            <td><input type="checkbox" name="quiz_ids" value="{{ q.id }}" aria-label="Select {{ q.title }}"></td>
+            <td>{{ q.title }}</td>
+            <td>{{ q.owner.reg_number|default:q.owner.username }}</td>
+            <td>{{ q.get_status_display }}</td>
+            <td>
+              <a href="{% url 'quizzes:edit' q.id %}">Edit</a> ·
+              <a href="{% url 'reports:quiz_results' q.id %}">Results</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </form>
+
+{% else %}
+  <!-- Empty State (Only shown if there are zero quizzes) -->
+  <div class="card" style="padding: 0;">
     {% url 'quizzes:create' as create_url %}
     {% include "includes/empty_state.html" with icon="quiz" title="No quizzes yet" message="Create your first quiz to get started." cta_label="Create a quiz" cta_url=create_url %}
-  </td>
-</tr>
-    {% endfor %}
-  </tbody>
-</table>
+  </div>
+{% endif %}
+
 {% endblock %}

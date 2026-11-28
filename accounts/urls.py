@@ -28,4 +28,5 @@ urlpatterns = [
     path("whoami/", views.whoami, name="whoami"),
 
     path("import-csv/", views.import_users_csv, name="import_users_csv"),
+    path("bulk-import/", views.bulk_import_students, name="bulk_import"),
 ]

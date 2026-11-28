@@ -79,7 +79,7 @@ def take_attempt(request, quiz_id):
         return redirect("attempts:waiting_room", quiz_id=quiz.id)
 
     try:
-        attempt = build_attempt(request.user, quiz)
+        attempt = build_attempt(request.user, quiz, request=request)
     except PermissionError as e:
         messages.error(request, str(e))
         return redirect("reports:dashboard")

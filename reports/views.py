@@ -8,6 +8,11 @@ from django.db.models import Avg, Count
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
+
+from django.db.models import Count, Q, Avg, F
+from attempts.models import Attempt, AttemptQuestion, Answer
+
+
 from quizzes.models import Quiz, Assignment
 from classrooms.models import Classroom
 from attempts.models import Attempt
@@ -254,3 +259,77 @@ def health(request: HttpRequest) -> JsonResponse:
         payload["db"] = "error"
         payload["error"] = f"{type(e).__name__}: {str(e)[:200]}"
         return JsonResponse(payload, status=503)
+
+
+
+
+@login_required
+def quiz_analytics(request, pk):
+    quiz = get_object_or_404(Quiz, id=pk)
+    
+    # Security check
+    if not (request.user.is_admin or quiz.owner_id == request.user.id):
+        raise PermissionDenied
+
+    # Get only completed attempts to keep analytics clean
+    completed_attempts = Attempt.objects.filter(quiz=quiz, status=Attempt.Status.COMPLETED)
+    total_attempts = completed_attempts.count()
+    
+    # Calculate stats per question
+    questions_data = []
+    for q in quiz.questions.all():
+        # Query all attempt questions for this specific question
+        aqs = AttemptQuestion.objects.filter(
+            attempt__in=completed_attempts, 
+            question=q
+        )
+        
+        # Count correct vs total, and calculate average time spent
+        stats = aqs.aggregate(
+            total_answered=Count('id'),
+            correct_count=Count('id', filter=Q(is_correct=True)),
+            avg_time=Avg(F('answered_at') - F('started_at'))
+        )
+        
+        total = stats['total_answered'] or 0
+        correct = stats['correct_count'] or 0
+        percentage = int((correct / total * 100)) if total > 0 else 0
+        
+        # Calculate average time in seconds
+        avg_seconds = int(stats['avg_time'].total_seconds()) if stats['avg_time'] else 0
+        
+        # Build choice distribution so teachers can see popular wrong answers
+        choice_distribution = []
+        for choice in q.choices.all():
+            choice_count = Answer.objects.filter(attempt_question__in=aqs, choice=choice).count()
+            choice_pct = int((choice_count / total * 100)) if total > 0 else 0
+            
+            choice_distribution.append({
+                'choice': choice,
+                'count': choice_count,
+                'percent': choice_pct,
+                'is_correct': choice.is_correct
+            })
+            
+        # Sort choices by most selected first
+        choice_distribution.sort(key=lambda x: x['count'], reverse=True)
+        
+        questions_data.append({
+            'question': q,
+            'total_answered': total,
+            'correct_count': correct,
+            'percentage': percentage,
+            'avg_seconds': avg_seconds,
+            'choice_distribution': choice_distribution,
+            # Flag as "needs review" if less than 40% of students got it right
+            'is_troublesome': percentage < 40 and total > 0
+        })
+
+    # Sort by hardest question first
+    questions_data.sort(key=lambda x: x['percentage'])
+
+    return render(request, "teacher/quiz_analytics.html", {
+        "quiz": quiz,
+        "questions_data": questions_data,
+        "total_completed": total_attempts,
+    })
