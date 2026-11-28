@@ -871,7 +871,7 @@ def quiz_bulk_add_from_bank(request, pk):
     else:
         form = BulkAddFromBankForm(bank_questions=bank_qs)
 
-    return render(request, "teacher/bank_picker_2.html", {
+    return render(request, "teacher/bank_picker_final.html", {
         "quiz": quiz,
         "form": form,
         "bank_count": bank_qs.count(),
