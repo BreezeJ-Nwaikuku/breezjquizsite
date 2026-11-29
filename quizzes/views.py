@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from .forms import QuizForm, QuestionForm, ChoiceFormSet
-from .models import Assignment, Quiz, Question
+from .models import Assignment, Choice, Quiz, Question
 
 from django.core.paginator import Paginator
 
