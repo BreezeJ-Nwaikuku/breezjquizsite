@@ -43,104 +43,104 @@ def quiz_create(request):
     return render(request, "teacher/quiz_form.html", {"form": form})
 
 
-# @login_required
-# def quiz_bulk_add_from_bank(request, pk):
-#     """
-#     Two-stage flow:
-#     - GET: show a picker with checkboxes for every bank question this teacher owns.
-#     - POST: either copy selected questions, OR randomize from the bank.
-#     """
-#     from .models import BankQuestion
-#     from .forms import BulkAddFromBankForm
-#     from .services import bulk_copy_bank_to_quiz
-#     import random
-#     from django.db.models import Max
+@login_required
+def quiz_bulk_add_from_bank(request, pk):
+    """
+    Two-stage flow:
+    - GET: show a picker with checkboxes for every bank question this teacher owns.
+    - POST: either copy selected questions, OR randomize from the bank.
+    """
+    from .models import BankQuestion
+    from .forms import BulkAddFromBankForm
+    from .services import bulk_copy_bank_to_quiz
+    import random
+    from django.db.models import Max
 
-#     quiz = get_object_or_404(Quiz, pk=pk)
-#     if not _owns_or_admin(request.user, quiz):
-#         raise PermissionDenied
+    quiz = get_object_or_404(Quiz, pk=pk)
+    if not _owns_or_admin(request.user, quiz):
+        raise PermissionDenied
 
-#     # Load the teacher's active bank questions
-#     bank_qs = BankQuestion.objects.filter(
-#         owner=request.user, is_active=True,
-#     ).prefetch_related("choices").order_by("-updated_at")
+    # Load the teacher's active bank questions
+    bank_qs = BankQuestion.objects.filter(
+        owner=request.user, is_active=True,
+    ).prefetch_related("choices").order_by("-updated_at")
 
-#     q = request.GET.get("q", "").strip()
-#     if q:
-#         from django.db.models import Q
-#         bank_qs = bank_qs.filter(
-#             Q(text__icontains=q) | Q(tags__icontains=q) | Q(explanation__icontains=q)
-#         )
-#     tag = request.GET.get("tag", "").strip()
-#     if tag:
-#         bank_qs = bank_qs.filter(tags__icontains=tag)
+    q = request.GET.get("q", "").strip()
+    if q:
+        from django.db.models import Q
+        bank_qs = bank_qs.filter(
+            Q(text__icontains=q) | Q(tags__icontains=q) | Q(explanation__icontains=q)
+        )
+    tag = request.GET.get("tag", "").strip()
+    if tag:
+        bank_qs = bank_qs.filter(tags__icontains=tag)
 
-#     if request.method == "POST":
-#         # --- 1. HANDLE THE RANDOMIZER ---
-#         if "randomize" in request.POST:
-#             count = int(request.POST.get("count", 5))
-#             random_tag = request.POST.get("tag", "").strip()
+    if request.method == "POST":
+        # --- 1. HANDLE THE RANDOMIZER ---
+        if "randomize" in request.POST:
+            count = int(request.POST.get("count", 5))
+            random_tag = request.POST.get("tag", "").strip()
             
-#             pool = list(BankQuestion.objects.filter(owner=request.user, is_active=True))
-#             if random_tag:
-#                 pool = [bq for bq in pool if random_tag.lower() in bq.tags.lower()]
+            pool = list(BankQuestion.objects.filter(owner=request.user, is_active=True))
+            if random_tag:
+                pool = [bq for bq in pool if random_tag.lower() in bq.tags.lower()]
                 
-#             if len(pool) < count:
-#                 messages.error(request, f"Not enough questions. Requested {count}, found {len(pool)}.")
-#                 return redirect("quizzes:bulk_add_from_bank", pk=quiz.pk)
+            if len(pool) < count:
+                messages.error(request, f"Not enough questions. Requested {count}, found {len(pool)}.")
+                return redirect("quizzes:bulk_add_from_bank", pk=quiz.pk)
 
-#             selected = random.sample(pool, count)
-#             next_order = (Question.objects.filter(quiz=quiz).aggregate(Max('order'))['order__max'] or 0) + 1
+            selected = random.sample(pool, count)
+            next_order = (Question.objects.filter(quiz=quiz).aggregate(Max('order'))['order__max'] or 0) + 1
 
-#             for bq in selected:
-#                 new_q = Question.objects.create(
-#                     quiz=quiz, text=bq.text, explanation=bq.explanation, points=bq.points, order=next_order
-#                 )
-#                 for bc in bq.choices.all():
-#                     Choice.objects.create(
-#                         question=new_q, text=bc.text, is_correct=bc.is_correct, order=bc.order
-#                     )
-#                 next_order += 1
+            for bq in selected:
+                new_q = Question.objects.create(
+                    quiz=quiz, text=bq.text, explanation=bq.explanation, points=bq.points, order=next_order
+                )
+                for bc in bq.choices.all():
+                    Choice.objects.create(
+                        question=new_q, text=bc.text, is_correct=bc.is_correct, order=bc.order
+                    )
+                next_order += 1
 
-#             messages.success(request, f"Successfully imported {count} random questions.")
-#             return redirect("quizzes:edit", pk=quiz.pk)
+            messages.success(request, f"Successfully imported {count} random questions.")
+            return redirect("quizzes:edit", pk=quiz.pk)
 
-#         # --- 2. HANDLE MANUAL SELECTION ---
-#         form = BulkAddFromBankForm(request.POST, bank_questions=bank_qs)
-#         if form.is_valid():
-#             selected_ids = form.cleaned_data["selected"]
-#             bank_questions = list(
-#                 BankQuestion.objects.filter(
-#                     pk__in=selected_ids,
-#                     owner=request.user,
-#                     is_active=True,
-#                 )
-#             )
+        # --- 2. HANDLE MANUAL SELECTION ---
+        form = BulkAddFromBankForm(request.POST, bank_questions=bank_qs)
+        if form.is_valid():
+            selected_ids = form.cleaned_data["selected"]
+            bank_questions = list(
+                BankQuestion.objects.filter(
+                    pk__in=selected_ids,
+                    owner=request.user,
+                    is_active=True,
+                )
+            )
 
-#             if not bank_questions:
-#                 messages.warning(request, "None of the selected questions are valid.")
-#                 return redirect("quizzes:bulk_add_from_bank", pk=quiz.pk)
+            if not bank_questions:
+                messages.warning(request, "None of the selected questions are valid.")
+                return redirect("quizzes:bulk_add_from_bank", pk=quiz.pk)
 
-#             try:
-#                 created = bulk_copy_bank_to_quiz(bank_questions, quiz, owner=request.user)
-#                 messages.success(
-#                     request,
-#                     f"Added {len(created)} question{'s' if len(created) != 1 else ''} "
-#                     f"from your bank to this quiz."
-#                 )
-#                 return redirect("quizzes:edit", pk=quiz.pk)
-#             except ValueError as e:
-#                 messages.error(request, str(e))
-#     else:
-#         form = BulkAddFromBankForm(bank_questions=bank_qs)
+            try:
+                created = bulk_copy_bank_to_quiz(bank_questions, quiz, owner=request.user)
+                messages.success(
+                    request,
+                    f"Added {len(created)} question{'s' if len(created) != 1 else ''} "
+                    f"from your bank to this quiz."
+                )
+                return redirect("quizzes:edit", pk=quiz.pk)
+            except ValueError as e:
+                messages.error(request, str(e))
+    else:
+        form = BulkAddFromBankForm(bank_questions=bank_qs)
 
-#     return render(request, "teacher/bank_picker_2.html", {
-#         "quiz": quiz,
-#         "form": form,
-#         "bank_count": bank_qs.count(),
-#         "q": q,
-#         "tag": tag,
-#     })
+    return render(request, "teacher/bank_picker_2.html", {
+        "quiz": quiz,
+        "form": form,
+        "bank_count": bank_qs.count(),
+        "q": q,
+        "tag": tag,
+    })
     
 
 @login_required

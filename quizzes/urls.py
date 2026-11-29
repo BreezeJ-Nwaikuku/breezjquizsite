@@ -33,7 +33,7 @@ path("<uuid:quiz_pk>/questions/<int:question_pk>/save-to-bank/", views.bank_save
     path("bank/picker.json", views.bank_picker_json, name="bank_picker_json"),
     path("<uuid:pk>/add-from-bank/", views.bank_add_to_quiz, name="bank_add_to_quiz"),
     path("<uuid:pk>/bulk-add-from-bank/", views.quiz_bulk_add_from_bank, name="bulk_add_from_bank"),
-    path("<uuid:quiz_pk>/add-random-bank/", views.add_random_from_bank, name="add_random_from_bank"),
+    # path("<uuid:quiz_pk>/add-random-bank/", views.add_random_from_bank, name="add_random_from_bank"),
     path("<uuid:quiz_pk>/import-questions/", import_views.import_questions_view, name="import_questions"),
     path("bulk-action/", views.quiz_bulk_action, name="bulk_action"),
 
