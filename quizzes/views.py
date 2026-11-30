@@ -76,7 +76,7 @@ def quiz_bulk_add_from_bank(request, pk):
         bank_qs = bank_qs.filter(tags__icontains=tag)
 
     if request.method == "POST":
-        # --- 1. HANDLE THE RANDOMIZER ---
+        # --- 1. HANDLE THE RANDOMIZER FIRST ---
         if "randomize" in request.POST:
             count = int(request.POST.get("count", 5))
             random_tag = request.POST.get("tag", "").strip()
@@ -134,7 +134,7 @@ def quiz_bulk_add_from_bank(request, pk):
     else:
         form = BulkAddFromBankForm(bank_questions=bank_qs)
 
-    return render(request, "teacher/bank_picker_2.html", {
+    return render(request, "teacher/bank_picker.html", {
         "quiz": quiz,
         "form": form,
         "bank_count": bank_qs.count(),
