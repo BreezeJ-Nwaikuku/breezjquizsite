@@ -477,7 +477,7 @@ def quiz_analytics(request, pk):
 
     return render(request, "teacher/quiz_analytics.html", {
         "quiz": quiz,
-        "analytics": analytics,
+        "questions_data": analytics,
         "total_questions": total_questions,
         "total_correct": total_correct,
         "overall_rate": overall_rate,
