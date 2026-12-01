@@ -11,9 +11,6 @@ def env_bool(key, default=False):
     return os.environ.get(key, str(default)).lower() in {"1", "true", "yes", "on"}
 
 
-SECURE_SSL_REDIRECT = False
-SESSION_COOKIE_SECURE = False
-CSRF_COOKIE_SECURE = False
 
 
 # SECURITY WARNING: keep the secret key used in production secret!
