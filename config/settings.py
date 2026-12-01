@@ -268,83 +268,20 @@ LOGGING = {
         },
     },
 }
-# LOGGING = {
-#     "version": 1,
-#     "disable_existing_loggers": False,
-#     "formatters": {
-#         "verbose": {
-#             "format": "{levelname} {asctime} {name} [pid:{process}] {message}",
-#             "style": "{",
-#             "datefmt": "%Y-%m-%d %H:%M:%S",
-#         },
-#     },
-#     "handlers": {
-#         "console": {
-#             "class": "logging.StreamHandler",
-#             "formatter": "verbose",
-#         },
-#         "file": {
-#             "class": "logging.handlers.TimedRotatingFileHandler",
-#             "filename": str(LOG_DIR / "quiz.log"),
-#             "when": "midnight",
-#             "backupCount": 14,
-#             "encoding": "utf-8",
-#             "formatter": "verbose",
-#             "delay": True,
-#         },
-#         "error_file": {
-#             "class": "logging.handlers.TimedRotatingFileHandler",
-#             "filename": str(LOG_DIR / "error.log"),
-#             "when": "midnight",
-#             "backupCount": 30,
-#             "encoding": "utf-8",
-#             "formatter": "verbose",
-#             "delay": True,
-#             "level": "ERROR",
-#         },
-#     },
-#     "root": {
-#         "handlers": ["console", "file"],
-#         "level": "WARNING",
-#     },
-#     "loggers": {
-#         "django": {
-#             "handlers": ["console", "file"],
-#             "level": "INFO",
-#             "propagate": False,
-#         },
-#         "django.security": {
-#             "handlers": ["console", "file", "error_file"],
-#             "level": "WARNING",
-#             "propagate": False,
-#         },
-#         "django.request": {
-#             "handlers": ["console", "file", "error_file"],
-#             "level": "ERROR",
-#             "propagate": False,
-#         },
-#         "axes": {
-#             "handlers": ["console", "file"],
-#             "level": "WARNING",
-#             "propagate": False,
-#         },
-#         "apps": {
-#             "handlers": ["console", "file"],
-#             "level": "INFO",
-#             "propagate": False,
-#         },
-#     },
-# }
-
-
-# ---------------------------------------------------------------------------
-# Test environment overrides
-# Tests use http://testserver/..., so SSL redirect must be OFF or every
-# request 301-redirects and fails. Overrides are skipped in production.
-# ---------------------------------------------------------------------------
 import sys
 if "test" in sys.argv:
     DEBUG = True
     SECURE_SSL_REDIRECT = False
     SESSION_COOKIE_SECURE = False
     CSRF_COOKIE_SECURE = False
+
+
+# --- LAN OVERRIDE FOR TODAY ---
+ALLOWED_HOSTS = ["*"]
+CSRF_TRUSTED_ORIGINS = []
+SECURE_SSL_REDIRECT = False
+SESSION_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = False
+SECURE_HSTS_SECONDS = 0
+SECURE_HSTS_PRELOAD = False
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
