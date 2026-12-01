@@ -98,7 +98,7 @@
 <section class="card narrow">
   <h1>Staff sign in</h1>
   <form method="post" novalidate>
-    {% csrf_token %}
+    {% csrf_to  ken %}
     {{ form.non_field_errors }}
     <p>
       <label for="{{ form.username.id_for_label }}">Username</label>
