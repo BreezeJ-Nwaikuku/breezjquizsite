@@ -289,4 +289,9 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = False
 
 
 # --- WILDCARD CSRF FOR TUNNEL ---
-CSRF_TRUSTED_ORIGINS = ["https://*.trycloudflare.com", "http://127.0.0.1:8000"]
+CSRF_TRUSTED_ORIGINS = [
+    "https://*.trycloudflare.com",
+    "https://*.loca.lt",
+    "http://127.0.0.1:8000",
+    "http://localhost:8000",
+]
