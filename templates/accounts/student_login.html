@@ -2,75 +2,583 @@
 {% block title %}Student sign in{% endblock %}
 
 {% block content %}
-<div class="login-stage">
-  <div class="login-glow login-glow-a" aria-hidden="true"></div>
-  <div class="login-glow login-glow-b" aria-hidden="true"></div>
+<style>
+  /* Warm Amber + Emerald palette for Students */
+  .student-lamp-scene {
+    --bg-off: #090705;
+    --bg-on: #120e08;
+    --card-bg: #17130e;
+    --card-border: #2c2319;
+    --lamp-glow: #f59e0b;
+    --lamp-bulb: #fde68a;
+    --accent: #10b981;
+    --accent-hover: #059669;
+    --text-main: #fefce8;
+    --text-muted: #a8a29e;
+    --input-bg: #211b14;
+    --input-border: #3a2f22;
 
-  <section class="login-card narrow">
-    <div class="login-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
-        <path d="M6 12v5c3 3 9 3 12 0v-5"/>
-      </svg>
-    </div>
+    min-height: 100vh;
+    width: 100%;
+    background-color: var(--bg-off);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1.5rem;
+    position: relative;
+    overflow: hidden;
+    transition: background-color 0.65s cubic-bezier(0.4, 0, 0.2, 1);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
 
-    <h1 class="login-title">Student sign in</h1>
-    <p class="login-subtitle">
-      Enter the registration number your teacher registered for you.
-    </p>
+  .student-lamp-scene.is-lit {
+    background-color: var(--bg-on);
+  }
 
-    <form method="post" novalidate class="login-form">
-      {% csrf_token %}
-      {{ form.non_field_errors }}
+  /* Warm ambient room glow when lamp is ON */
+  .student-ambient-glow {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 32% 45%, rgba(245, 158, 11, 0.15), transparent 62%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.7s ease;
+  }
 
-      <div class="login-field">
-        <label for="{{ form.reg_number.id_for_label }}" class="login-label">
-          Registration number
-        </label>
-        <div class="login-input-wrap">
-          <svg class="login-input-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="16" rx="2"/>
-            <path d="M7 8h10M7 12h10M7 16h6"/>
-          </svg>
-          {{ form.reg_number }}
+  .student-lamp-scene.is-lit .student-ambient-glow {
+    opacity: 1;
+  }
+
+  .student-lamp-container {
+    width: 100%;
+    max-width: 960px;
+    display: grid;
+    grid-template-columns: 1fr 1.05fr;
+    align-items: center;
+    gap: 2.5rem;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* ================= LEFT: INTERACTIVE LAMP ================= */
+  .lamp-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    user-select: none;
+  }
+
+  .lamp-wrapper {
+    position: relative;
+    width: 280px;
+    height: 360px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .lamp-head {
+    width: 150px;
+    height: 78px;
+    background: linear-gradient(135deg, #3f3122 0%, #241b12 100%);
+    border-radius: 75px 75px 14px 14px;
+    position: relative;
+    z-index: 5;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7);
+    transition: background 0.5s ease, box-shadow 0.5s ease;
+  }
+
+  .student-lamp-scene.is-lit .lamp-head {
+    background: linear-gradient(135deg, #5c462e 0%, #332618 100%);
+    box-shadow: 0 10px 30px rgba(245, 158, 11, 0.25);
+  }
+
+  .lamp-bulb-rim {
+    position: absolute;
+    bottom: -6px;
+    left: 10px;
+    right: 10px;
+    height: 14px;
+    border-radius: 50%;
+    background: #1c1610;
+    transition: all 0.45s ease;
+  }
+
+  .student-lamp-scene.is-lit .lamp-bulb-rim {
+    background: var(--lamp-bulb);
+    box-shadow: 0 0 24px 6px rgba(245, 158, 11, 0.85);
+  }
+
+  /* Warm Amber Light Cone */
+  .light-cone {
+    position: absolute;
+    top: 72px;
+    left: 50%;
+    transform: translateX(-50%) scaleY(0.85);
+    transform-origin: top center;
+    width: 340px;
+    height: 270px;
+    background: linear-gradient(
+      180deg,
+      rgba(245, 158, 11, 0.42) 0%,
+      rgba(245, 158, 11, 0.14) 55%,
+      rgba(245, 158, 11, 0) 100%
+    );
+    clip-path: polygon(31% 0%, 69% 0%, 100% 100%, 0% 100%);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 2;
+    transition: opacity 0.5s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .student-lamp-scene.is-lit .light-cone {
+    opacity: 1;
+    transform: translateX(-50%) scaleY(1);
+  }
+
+  .lamp-stem {
+    width: 12px;
+    height: 215px;
+    background: linear-gradient(90deg, #241c13, #423322, #241c13);
+    z-index: 3;
+    border-radius: 4px;
+  }
+
+  .lamp-base {
+    width: 126px;
+    height: 18px;
+    background: linear-gradient(180deg, #423322 0%, #211910 100%);
+    border-radius: 12px 12px 4px 4px;
+    z-index: 4;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.75);
+  }
+
+  /* Pull Cord Switch */
+  .pull-cord-btn {
+    position: absolute;
+    top: 74px;
+    right: 78px;
+    background: transparent;
+    border: none;
+    padding: 0 12px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 6;
+    outline: none;
+  }
+
+  .cord-line {
+    width: 2.5px;
+    height: 68px;
+    background: #78716c;
+    transition: height 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s ease;
+  }
+
+  .cord-knob {
+    width: 14px;
+    height: 20px;
+    border-radius: 8px;
+    background: #a8a29e;
+    border: 2px solid #d6d3d1;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+    transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s ease, box-shadow 0.3s ease;
+  }
+
+  .pull-cord-btn:hover .cord-knob {
+    background: #e7e5e4;
+  }
+
+  .pull-cord-btn.pulling .cord-line {
+    height: 92px;
+  }
+
+  .student-lamp-scene.is-lit .cord-knob {
+    background: var(--lamp-glow);
+    border-color: var(--lamp-bulb);
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.85);
+  }
+
+  .lamp-hint {
+    margin-top: 1.25rem;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+    opacity: 0.85;
+    transition: opacity 0.4s ease;
+  }
+
+  .student-lamp-scene.is-lit .lamp-hint {
+    opacity: 0.5;
+  }
+
+  /* ================= RIGHT: STUDENT LOGIN CARD ================= */
+  .student-card-reveal {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+    pointer-events: none;
+    transition:
+      opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.12s,
+      transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.12s;
+  }
+
+  .student-lamp-scene.is-lit .student-card-reveal {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
+  .student-auth-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-top: 2px solid rgba(16, 185, 129, 0.65);
+    border-radius: 18px;
+    padding: 2.25rem 2rem;
+    box-shadow:
+      0 25px 50px -12px rgba(0, 0, 0, 0.8),
+      0 0 35px rgba(245, 158, 11, 0.08);
+    color: var(--text-main);
+    max-width: 440px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .student-icon-badge {
+    width: 50px;
+    height: 50px;
+    border-radius: 14px;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: #34d399;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 1.1rem;
+  }
+
+  .student-auth-card h1 {
+    margin: 0;
+    font-size: 1.65rem;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .student-subtitle {
+    margin: 0.4rem 0 1.6rem;
+    font-size: 0.92rem;
+    color: var(--text-muted);
+    line-height: 1.45;
+  }
+
+  .student-field {
+    margin-bottom: 1.2rem;
+  }
+
+  .student-field label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #e7e5e4;
+    margin-bottom: 0.45rem;
+  }
+
+  .student-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .student-input-wrap svg {
+    position: absolute;
+    left: 14px;
+    color: #78716c;
+    pointer-events: none;
+    transition: color 0.2s ease;
+  }
+
+  .student-input-wrap input {
+    width: 100%;
+    height: 46px;
+    padding: 0 14px 0 42px;
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    border-radius: 10px;
+    color: var(--text-main);
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .student-input-wrap input::placeholder {
+    color: #78716c;
+  }
+
+  .student-input-wrap input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+  }
+
+  .student-input-wrap:focus-within svg {
+    color: var(--accent);
+  }
+
+  .errorlist {
+    list-style: none;
+    padding: 0;
+    margin: 0.4rem 0 0;
+    color: #f87171;
+    font-size: 0.82rem;
+  }
+
+  .student-tooltip {
+    display: none;
+    align-items: center;
+    gap: 0.5rem;
+    background: #fffbeb;
+    color: #1c1917;
+    font-size: 0.84rem;
+    font-weight: 500;
+    padding: 0.55rem 0.85rem;
+    border-radius: 8px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    margin-bottom: 0.95rem;
+    animation: studentPop 0.25s ease;
+  }
+
+  .student-tooltip.show {
+    display: flex;
+  }
+
+  .student-tooltip .warn-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    background: #d97706;
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 0.78rem;
+    flex-shrink: 0;
+  }
+
+  @keyframes studentPop {
+    0% { transform: translateY(-4px) scale(0.96); opacity: 0; }
+    100% { transform: translateY(0) scale(1); opacity: 1; }
+  }
+
+  .student-submit-btn {
+    width: 100%;
+    height: 46px;
+    margin-top: 0.35rem;
+    border: none;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #ffffff;
+    font-size: 0.98rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(16, 185, 129, 0.28);
+    transition: background-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+  }
+
+  .student-submit-btn:hover {
+    background: var(--accent-hover);
+    box-shadow: 0 10px 24px rgba(16, 185, 129, 0.4);
+  }
+
+  .student-submit-btn:active {
+    transform: scale(0.985);
+  }
+
+  .student-divider {
+    display: flex;
+    align-items: center;
+    text-align: center;
+    margin: 1.4rem 0 1rem;
+    color: #78716c;
+    font-size: 0.8rem;
+  }
+
+  .student-divider::before,
+  .student-divider::after {
+    content: "";
+    flex: 1;
+    border-bottom: 1px solid #2c2319;
+  }
+
+  .student-divider span {
+    padding: 0 0.75rem;
+  }
+
+  .student-foot {
+    margin: 0;
+    text-align: center;
+    font-size: 0.86rem;
+    color: var(--text-muted);
+  }
+
+  .student-foot a {
+    color: #34d399;
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  .student-foot a:hover {
+    text-decoration: underline;
+  }
+
+  @media (max-width: 780px) {
+    .student-lamp-container {
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+    .lamp-wrapper {
+      height: 270px;
+      transform: scale(0.85);
+    }
+  }
+</style>
+
+<div class="student-lamp-scene {% if form.errors or form.non_field_errors %}is-lit{% endif %}" id="studentLampScene">
+  <div class="student-ambient-glow"></div>
+
+  <div class="student-lamp-container">
+
+    <!-- LEFT: Interactive Warm Amber Lamp -->
+    <div class="lamp-stage">
+      <div class="lamp-wrapper">
+        <div class="lamp-head">
+          <div class="lamp-bulb-rim"></div>
         </div>
-        {{ form.reg_number.errors }}
+
+        <button
+          type="button"
+          class="pull-cord-btn"
+          id="studentCordBtn"
+          aria-label="Pull lamp cord to toggle student sign in"
+          title="Pull cord"
+        >
+          <span class="cord-line"></span>
+          <span class="cord-knob"></span>
+        </button>
+
+        <div class="light-cone"></div>
+        <div class="lamp-stem"></div>
+        <div class="lamp-base"></div>
       </div>
 
-      <button class="btn primary login-submit" type="submit">
-        <span>Sign in</span>
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M5 12h14M13 6l6 6-6 6"/>
-        </svg>
-      </button>
-    </form>
+      <p class="lamp-hint" id="studentLampHint">Pull the cord to turn on the lamp</p>
+    </div>
 
-    <div class="login-divider"><span>or</span></div>
+    <!-- RIGHT: Student Sign-In Card -->
+    <div class="student-card-reveal">
+      <section class="student-auth-card">
+        <div class="student-icon-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+            <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+          </svg>
+        </div>
 
-    <p class="login-foot">
-      Staff? <a href="{% url 'accounts:login' %}">Sign in here</a>
-    </p>
-  </section>
+        <h1>Student sign in</h1>
+        <p class="student-subtitle">
+          Enter the registration number your teacher registered for you.
+        </p>
+
+        <form method="post" novalidate class="login-form" id="studentLoginForm">
+          {% csrf_token %}
+          {{ form.non_field_errors }}
+
+          <div class="student-field">
+            <label for="{{ form.reg_number.id_for_label }}">
+              Registration number
+            </label>
+            <div class="student-input-wrap">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2"/>
+                <path d="M7 8h10M7 12h10M7 16h6"/>
+              </svg>
+              {{ form.reg_number }}
+            </div>
+            {{ form.reg_number.errors }}
+          </div>
+
+          <div class="student-tooltip" id="studentEmptyTip" role="alert">
+            <span class="warn-badge">!</span>
+            <span>Please enter your registration number</span>
+          </div>
+
+          <button class="student-submit-btn" type="submit">
+            <span>Sign in</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6"/>
+            </svg>
+          </button>
+        </form>
+
+        <div class="student-divider"><span>or</span></div>
+
+        <p class="student-foot">
+          Staff? <a href="{% url 'accounts:login' %}">Sign in here</a>
+        </p>
+      </section>
+    </div>
+
+  </div>
 </div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const scene = document.getElementById('studentLampScene');
+    const cordBtn = document.getElementById('studentCordBtn');
+    const hint = document.getElementById('studentLampHint');
+    const form = document.getElementById('studentLoginForm');
+    const tip = document.getElementById('studentEmptyTip');
+    const regInput = form.querySelector('input[name="reg_number"]');
+
+    if (regInput && !regInput.placeholder) {
+      regInput.placeholder = 'e.g. STU-2026-001';
+    }
+
+    cordBtn.addEventListener('click', () => {
+      cordBtn.classList.add('pulling');
+      setTimeout(() => cordBtn.classList.remove('pulling'), 200);
+
+      const isLit = scene.classList.toggle('is-lit');
+      hint.textContent = isLit
+        ? 'Pull the cord again to turn off'
+        : 'Pull the cord to turn on the lamp';
+
+      if (isLit && regInput) {
+        setTimeout(() => regInput.focus(), 350);
+      }
+    });
+
+    form.addEventListener('submit', (e) => {
+      const regVal = regInput ? regInput.value.trim() : '';
+      if (!regVal) {
+        e.preventDefault();
+        tip.classList.add('show');
+        regInput?.focus();
+      } else {
+        tip.classList.remove('show');
+      }
+    });
+
+    regInput?.addEventListener('input', () => {
+      if (regInput.value.trim()) {
+        tip.classList.remove('show');
+      }
+    });
+  });
+</script>
 {% endblock %}
-
-
-
-{% comment %} {% extends "base.html" %}
-{% block title %}Student sign in{% endblock %}
-{% block content %}
-<section class="card narrow">
-  <h1>Student sign in</h1>
-  <p class="muted">Enter the registration number your teacher registered for you.</p>
-  <form method="post" novalidate>
-    {% csrf_token %}
-    {{ form.non_field_errors }}
-    <p>
-      <label for="{{ form.reg_number.id_for_label }}">Registration number</label>
-      {{ form.reg_number }}{{ form.reg_number.errors }}
-    </p>
-    <button class="btn primary" type="submit">Sign in</button>
-  </form>
-  <p class="muted">Staff: <a href="{% url 'accounts:login' %}">sign in here</a>.</p>
-</section>
-{% endblock %} {% endcomment %}
