@@ -97,17 +97,25 @@ TEMPLATES = [{
     },
 }]
 
+
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get("POSTGRES_DB", "quiz_db"),
-        "USER": os.environ.get("POSTGRES_USER", "quiz_user"),
-        "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
-        "HOST": os.environ.get("POSTGRES_HOST", "127.0.0.1"),
-        "PORT": os.environ.get("POSTGRES_PORT", "5432"),
-        "CONN_MAX_AGE": 60,
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / "db.sqlite3",
     }
 }
+
+# DATABASES = {
+#     "default": {
+#         "ENGINE": "django.db.backends.postgresql",
+#         "NAME": os.environ.get("POSTGRES_DB", "quiz_db"),
+#         "USER": os.environ.get("POSTGRES_USER", "quiz_user"),
+#         "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
+#         "HOST": os.environ.get("POSTGRES_HOST", "127.0.0.1"),
+#         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
+#         "CONN_MAX_AGE": 60,
+#     }
+# }
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -268,30 +276,34 @@ LOGGING = {
         },
     },
 }
+
+
+
+# ==========================================
+# PRODUCTION OVERRIDES (Must be at bottom)
+# ==========================================
 import sys
 if "test" in sys.argv:
     DEBUG = True
     SECURE_SSL_REDIRECT = False
-    SESSION_COOKIE_SECURE = False
-    CSRF_COOKIE_SECURE = False
 
+# 1. PythonAnywhere uses HTTPS, so we MUST allow it to redirect HTTP to HTTPS.
+# If we use a Cloudflare/Localtunnel for local testing, this is safely bypassed.
+if not DEBUG:
+    SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", False)
+    SESSION_COOKIE_SECURE = env_bool("DJANGO_SESSION_COOKIE_SECURE", False)
+    CSRF_COOKIE_SECURE = env_bool("DJANGO_CSRF_COOKIE_SECURE", False)
 
-# --- LAN OVERRIDE FOR TODAY ---
+# 2. Accept any host (PythonAnywhere handles the domain, and tunnels change URLs)
 ALLOWED_HOSTS = ["*"]
-CSRF_TRUSTED_ORIGINS = []
-SECURE_SSL_REDIRECT = False
-SESSION_COOKIE_SECURE = False
-CSRF_COOKIE_SECURE = False
-SECURE_HSTS_SECONDS = 0
-SECURE_HSTS_PRELOAD = False
-SECURE_HSTS_INCLUDE_SUBDOMAINS = False
 
-
-
-# --- WILDCARD CSRF FOR TUNNEL ---
+# 3. Trust origins for CSRF (PythonAnywhere + Tunnels)
 CSRF_TRUSTED_ORIGINS = [
+    "https://*.pythonanywhere.com",
     "https://*.trycloudflare.com",
     "https://*.loca.lt",
     "http://127.0.0.1:8000",
     "http://localhost:8000",
 ]
+
+
