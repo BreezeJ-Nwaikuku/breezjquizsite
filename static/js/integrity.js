@@ -2,9 +2,12 @@
   const cfg = window.INTEGRITY;
   if (!cfg || !cfg.url || !cfg.csrf) return;
 
+  // Detect if the user is on a mobile/touch device
+  const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
   let lastTabSwitch = 0;
   let submitted = false;
-  const COOLDOWN_MS = 2000;   // avoid duplicate rapid-fire events (e.g. blur+visibilitychange)
+  const COOLDOWN_MS = 2000;   
   const policy = cfg.policy || {};
 
   function report(type, detail) {
@@ -13,29 +16,29 @@
     body.append("csrfmiddlewaretoken", cfg.csrf);
     body.append("type", type);
     if (detail) body.append("detail", detail);
+    
     fetch(cfg.url, {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: body.toString(),
     })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data && data.auto_submitted && data.redirect) {
-          submitted = true;
-          window.location.href = data.redirect;
-        }
-      })
-      .catch(() => { /* network blip — ignore */ });
+    .then((r) => r.json())
+    .then((data) => {
+      if (data && data.auto_submitted && data.redirect) {
+        submitted = true;
+        window.location.href = data.redirect;
+      }
+    })
+    .catch(() => {});
   }
 
   // --- Fullscreen enforcement ---
-  if (policy.require_fullscreen) {
+  if (policy.require_fullscreen && !isTouchDevice) {
     const reqFs = document.documentElement.requestFullscreen
       ? () => document.documentElement.requestFullscreen().catch(() => {})
       : null;
     if (reqFs) {
-      // Best effort: try on first user interaction
       document.body.addEventListener("click", function once() {
         reqFs();
         document.body.removeEventListener("click", once);
@@ -46,7 +49,7 @@
     });
   }
 
-  // --- Tab switch / window blur ---
+  // --- Tab switch / window blur (Applies to ALL devices) ---
   if (policy.warn_on_tab_switch) {
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") {
@@ -57,6 +60,7 @@
         }
       }
     });
+    
     window.addEventListener("blur", () => {
       const now = Date.now();
       if (now - lastTabSwitch > COOLDOWN_MS) {
@@ -66,31 +70,28 @@
     });
   }
 
-  // --- Copy / paste ---
-  if (policy.block_copy_paste) {
-    document.addEventListener("copy", (e) => {
-      e.preventDefault();
-      report("copy");
-    });
-    document.addEventListener("paste", (e) => {
-      e.preventDefault();
-      report("paste");
-    });
-    document.addEventListener("cut", (e) => {
-      e.preventDefault();
-      report("copy", "cut");
-    });
-  }
+  // --- Copy / paste & Right click (ONLY for Desktop) ---
+  if (!isTouchDevice) {
+    if (policy.block_copy_paste) {
+      document.addEventListener("copy", (e) => {
+        e.preventDefault();
+        report("copy");
+      });
+      document.addEventListener("paste", (e) => {
+        e.preventDefault();
+        report("paste");
+      });
+    }
 
-  // --- Right click ---
-  if (policy.block_right_click) {
-    document.addEventListener("contextmenu", (e) => {
-      e.preventDefault();
-      report("context_menu");
-    });
+    if (policy.block_right_click) {
+      document.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        report("context_menu");
+      });
+    }
   }
-
-  // --- Warn on unload (best effort) ---
+  
+  // --- Warn on unload ---
   window.addEventListener("beforeunload", (e) => {
     if (!submitted) {
       e.preventDefault();
