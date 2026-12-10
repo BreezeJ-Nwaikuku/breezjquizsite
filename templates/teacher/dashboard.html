@@ -1,142 +1,1057 @@
- {% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}Teacher dashboard{% endblock %}
+
 {% block content %}
-<h1>Teacher dashboard</h1>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 
-{# ---- Stat tiles ---- #}
-<div class="stat-strip">
-  <div class="stat-tile">
-    <div class="stat-tile__value">{{ live_quiz_count }}</div>
-    <div class="stat-tile__label">live quizzes</div>
-  </div>
-  <div class="stat-tile">
-    <div class="stat-tile__value">{{ attempts_today }}</div>
-    <div class="stat-tile__label">attempts today</div>
-  </div>
-  <div class="stat-tile">
-    <div class="stat-tile__value">
-      {% if average_pct %}{{ average_pct }}%{% else %}—{% endif %}
+<style>
+  :root {
+    --db-bg: #0d0d0f;
+    --db-surface: #151518;
+    --db-surface-elevated: #1c1c21;
+    --db-border: rgba(255, 255, 255, 0.07);
+    --db-border-strong: rgba(255, 255, 255, 0.14);
+    --db-text: #f4f4f6;
+    --db-muted: #8b8b95;
+    --db-amber: #f59e0b;
+    --db-amber-light: #fbbf24;
+    --db-amber-grad: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    --db-danger: #ef4444;
+    --db-success: #10b981;
+    --db-radius-lg: 20px;
+    --db-radius-md: 14px;
+    --db-radius-pill: 999px;
+  }
+
+  /* Reset container padding if base.html wraps content */
+  .bento-shell {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--db-bg);
+    color: var(--db-text);
+    border-radius: 24px;
+    border: 1px solid var(--db-border);
+    display: grid;
+    grid-template-columns: 230px 1fr;
+    min-height: 84vh;
+    overflow: hidden;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65);
+    margin: 0.5rem auto;
+  }
+
+  /* ---- Left Sidebar ---- */
+  .bento-sidebar {
+    background: #111114;
+    border-right: 1px solid var(--db-border);
+    padding: 1.5rem 1rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+
+  .bento-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0 0.5rem;
+  }
+
+  .bento-brand-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--db-amber-grad);
+    color: #0d0d0f;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    font-size: 0.95rem;
+  }
+
+  .bento-brand-name {
+    font-weight: 600;
+    font-size: 0.95rem;
+    letter-spacing: -0.01em;
+  }
+
+  .bento-brand-sub {
+    font-size: 0.72rem;
+    color: var(--db-muted);
+  }
+
+  .nav-pill-container {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-top: 1.25rem;
+  }
+
+  .nav-liquid-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    background: var(--db-amber-grad);
+    border-radius: 12px;
+    z-index: 0;
+    pointer-events: none;
+    box-shadow: 0 6px 20px rgba(245, 158, 11, 0.28);
+  }
+
+  .bento-nav-item {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.68rem 0.9rem;
+    border-radius: 12px;
+    color: var(--db-muted);
+    text-decoration: none;
+    font-size: 0.86rem;
+    font-weight: 500;
+    transition: color 0.2s ease;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    width: 100%;
+    text-align: left;
+  }
+
+  .bento-nav-item:hover {
+    color: var(--db-text);
+  }
+
+  .bento-nav-item.is-active {
+    color: #0d0d0f;
+    font-weight: 600;
+  }
+
+  .bento-nav-badge {
+    font-size: 0.72rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: inherit;
+  }
+
+  .bento-nav-item.is-active .bento-nav-badge {
+    background: rgba(13, 13, 15, 0.18);
+    color: #0d0d0f;
+  }
+
+  .sidebar-section-label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--db-muted);
+    padding: 0 0.75rem;
+    margin-top: 1.25rem;
+    margin-bottom: 0.4rem;
+  }
+
+  /* ---- Main Area ---- */
+  .bento-main {
+    padding: 1.6rem 2rem 2.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    overflow-x: auto;
+  }
+
+  /* Top Header Bar */
+  .bento-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .bento-greeting h1 {
+    margin: 0;
+    font-size: 1.65rem;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    color: var(--db-text);
+  }
+
+  .bento-greeting p {
+    margin: 0.25rem 0 0;
+    font-size: 0.85rem;
+    color: var(--db-muted);
+  }
+
+  .bento-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .bento-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 1rem;
+    border-radius: var(--db-radius-pill);
+    font-size: 0.82rem;
+    font-weight: 500;
+    text-decoration: none;
+    color: var(--db-text);
+    background: var(--db-surface-elevated);
+    border: 1px solid var(--db-border);
+    transition: all 0.2s ease;
+  }
+
+  .bento-btn:hover {
+    border-color: var(--db-border-strong);
+    background: #24242a;
+    transform: translateY(-1px);
+  }
+
+  .bento-btn--primary {
+    background: var(--db-amber-grad);
+    color: #0d0d0f;
+    font-weight: 600;
+    border: none;
+    box-shadow: 0 4px 16px rgba(245, 158, 11, 0.25);
+  }
+
+  .bento-btn--primary:hover {
+    background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+    color: #0d0d0f;
+  }
+
+  .bento-btn--sm {
+    padding: 0.38rem 0.78rem;
+    font-size: 0.78rem;
+  }
+
+  /* ---- Top Bento Overview Grid (Matches First Screen in Video) ---- */
+  .bento-hero-grid {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 1.25rem;
+  }
+
+  .bento-card {
+    background: var(--db-surface);
+    border: 1px solid var(--db-border);
+    border-radius: var(--db-radius-lg);
+    padding: 1.35rem 1.5rem;
+    transition: border-color 0.2s ease;
+  }
+
+  .bento-card:hover {
+    border-color: var(--db-border-strong);
+  }
+
+  .bento-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.15rem;
+  }
+
+  .bento-card-title {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--db-text);
+    margin: 0;
+  }
+
+  .bento-card-sub {
+    font-size: 0.76rem;
+    color: var(--db-muted);
+  }
+
+  /* Horizontal Capsule Progress Bars (Left Hero Card) */
+  .capsule-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1.05rem;
+  }
+
+  .capsule-row {
+    display: grid;
+    grid-template-columns: 120px 68px 1fr;
+    align-items: center;
+    gap: 0.9rem;
+  }
+
+  .capsule-label {
+    font-size: 0.82rem;
+    color: var(--db-muted);
+  }
+
+  .capsule-value {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--db-text);
+    letter-spacing: -0.02em;
+  }
+
+  .capsule-value--warn {
+    color: var(--db-danger);
+  }
+
+  .capsule-track {
+    height: 30px;
+    background: #1e1e23;
+    border-radius: var(--db-radius-pill);
+    padding: 3px;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.04);
+  }
+
+  .capsule-fill {
+    height: 100%;
+    border-radius: var(--db-radius-pill);
+    background: linear-gradient(90deg, rgba(245, 158, 11, 0.25) 0%, #f59e0b 100%);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 4px;
+    width: 0%;
+    transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .capsule-fill--light {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.14) 0%, #f4f4f6 100%);
+  }
+
+  .capsule-fill--danger {
+    background: linear-gradient(90deg, rgba(239, 68, 68, 0.25) 0%, #ef4444 100%);
+  }
+
+  .capsule-knob {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #0d0d0f;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    flex-shrink: 0;
+  }
+
+  /* Right Hero Column: Amber Highlight Card + Donut Card */
+  .bento-right-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .bento-amber-card {
+    background: var(--db-amber-grad);
+    color: #0d0d0f;
+    border-radius: var(--db-radius-lg);
+    padding: 1.35rem 1.5rem;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 14px 34px rgba(245, 158, 11, 0.22);
+  }
+
+  .bento-amber-card::after {
+    content: "";
+    position: absolute;
+    right: -25px;
+    bottom: -35px;
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16);
+    pointer-events: none;
+  }
+
+  .amber-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.8rem;
+    font-weight: 600;
+    opacity: 0.85;
+  }
+
+  .amber-big-num {
+    font-size: 2.25rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    margin: 0.55rem 0 0.75rem;
+    line-height: 1.1;
+  }
+
+  .amber-meta {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .amber-chip {
+    background: rgba(13, 13, 15, 0.14);
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--db-radius-pill);
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+
+  /* Donut Ring Card */
+  .donut-wrap {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+  }
+
+  .donut-svg-box {
+    position: relative;
+    width: 96px;
+    height: 96px;
+    flex-shrink: 0;
+  }
+
+  .donut-center-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 1.05rem;
+  }
+
+  .donut-center-text span {
+    font-size: 0.65rem;
+    font-weight: 500;
+    color: var(--db-muted);
+  }
+
+  .donut-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--db-muted);
+  }
+
+  .legend-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+  }
+
+  /* ---- Segmented Liquid Filter Tabs ---- */
+  .segmented-bar {
+    position: relative;
+    display: inline-flex;
+    background: var(--db-surface);
+    border: 1px solid var(--db-border);
+    border-radius: var(--db-radius-pill);
+    padding: 4px;
+    gap: 4px;
+    width: fit-content;
+  }
+
+  .segmented-pill {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    background: var(--db-surface-elevated);
+    border: 1px solid var(--db-border-strong);
+    border-radius: var(--db-radius-pill);
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .segmented-tab {
+    position: relative;
+    z-index: 1;
+    background: transparent;
+    border: none;
+    color: var(--db-muted);
+    font-size: 0.8rem;
+    font-weight: 500;
+    padding: 0.42rem 0.95rem;
+    border-radius: var(--db-radius-pill);
+    cursor: pointer;
+    transition: color 0.2s ease;
+  }
+
+  .segmented-tab.is-active {
+    color: var(--db-amber-light);
+    font-weight: 600;
+  }
+
+  /* ---- Lower Bento Cards & Tables ---- */
+  .bento-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .bento-card--alert {
+    border-left: 3px solid var(--db-danger);
+    background: linear-gradient(90deg, rgba(239, 68, 68, 0.06) 0%, var(--db-surface) 35%);
+  }
+
+  .bento-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+
+  .bento-table th {
+    text-align: left;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--db-muted);
+    font-weight: 600;
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid var(--db-border);
+  }
+
+  .bento-table td {
+    padding: 0.85rem 0.75rem;
+    border-bottom: 1px solid var(--db-border);
+    color: var(--db-text);
+    vertical-align: middle;
+  }
+
+  .bento-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .bento-table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.02);
+  }
+
+  .bento-link {
+    color: var(--db-amber-light);
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 0.82rem;
+  }
+
+  .bento-link:hover {
+    text-decoration: underline;
+  }
+
+  .bento-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.22rem 0.65rem;
+    border-radius: var(--db-radius-pill);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .bento-status-pill--ok {
+    background: rgba(16, 185, 129, 0.14);
+    color: #34d399;
+  }
+
+  .bento-status-pill--bad {
+    background: rgba(239, 68, 68, 0.14);
+    color: #f87171;
+  }
+
+  .live-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .live-list-item {
+    padding: 0.9rem 0;
+    border-bottom: 1px solid var(--db-border);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .live-list-item:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .live-pulse {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--db-success);
+    margin-right: 0.45rem;
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
+    animation: pulseRing 1.8s infinite;
+  }
+
+  @keyframes pulseRing {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+    70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+  }
+
+  @media (max-width: 980px) {
+    .bento-shell {
+      grid-template-columns: 1fr;
+    }
+    .bento-sidebar {
+      border-right: none;
+      border-bottom: 1px solid var(--db-border);
+    }
+    .bento-hero-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<div class="bento-shell">
+  {# ---- Left Sidebar with Liquid Pill ---- #}
+  <aside class="bento-sidebar">
+    <div>
+      <div class="bento-brand">
+        <div class="bento-brand-badge">Q</div>
+        <div>
+          <div class="bento-brand-name">QuizConsole</div>
+          <div class="bento-brand-sub">Instructor Workspace</div>
+        </div>
+      </div>
+
+      <div class="sidebar-section-label">Workspace</div>
+      <nav class="nav-pill-container" id="sidebarNav">
+        <div class="nav-liquid-pill" id="sidebarPill"></div>
+        <button type="button" class="bento-nav-item is-active" data-filter="all">
+          <span>Overview</span>
+          <span class="bento-nav-badge">{{ quizzes|length }}</span>
+        </button>
+        {% if live_quizzes %}
+        <button type="button" class="bento-nav-item" data-filter="live">
+          <span>Live now</span>
+          <span class="bento-nav-badge">{{ live_quiz_count }}</span>
+        </button>
+        {% endif %}
+        {% if students_needing_attention %}
+        <button type="button" class="bento-nav-item" data-filter="attention">
+          <span>Needs attention</span>
+          <span class="bento-nav-badge">{{ below_passing_count }}</span>
+        </button>
+        {% endif %}
+        <button type="button" class="bento-nav-item" data-filter="quizzes">
+          <span>All quizzes</span>
+          <span class="bento-nav-badge">{{ quizzes|length }}</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-section-label">Quick Manage</div>
+      <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+        <a class="bento-nav-item" href="{% url 'quizzes:create' %}">+ New quiz</a>
+        <a class="bento-nav-item" href="{% url 'admin:classrooms_classroom_add' %}">+ New classroom</a>
+        <a class="bento-nav-item" href="{% url 'quizzes:bank_list' %}">Question bank</a>
+        <a class="bento-nav-item" href="{% url 'audit:list' %}">Audit log</a>
+      </div>
     </div>
-    <div class="stat-tile__label">average</div>
-  </div>
-  <div class="stat-tile {% if below_passing_count > 0 %}stat-tile--warn{% endif %}">
-    <div class="stat-tile__value">
-      {% if below_passing_count %}⚠ {{ below_passing_count }}{% else %}0{% endif %}
+
+    <div style="padding: 0.85rem; background: var(--db-surface); border-radius: 14px; border: 1px solid var(--db-border);">
+      <div style="font-size: 0.75rem; color: var(--db-muted);">Live status</div>
+      <div style="font-size: 0.85rem; font-weight: 600; margin-top: 0.2rem; display: flex; align-items: center;">
+        <span class="live-pulse"></span> {{ live_quiz_count }} active session{{ live_quiz_count|pluralize }}
+      </div>
     </div>
-    <div class="stat-tile__label">below passing</div>
-  </div>
-</div>
+  </aside>
 
-{# ---- Quick actions ---- #}
-<div class="row" style="margin-block: 1.5rem;">
-  <a class="btn primary" href="{% url 'quizzes:create' %}">New quiz</a>
-  <a class="btn" href="{% url 'admin:classrooms_classroom_add' %}">New classroom</a>
-  <a class="btn" href="{% url 'quizzes:bank_list' %}">Question bank</a>
-  <a class="btn" href="{% url 'audit:list' %}">Audit log</a>
-</div>
+  {# ---- Main Dashboard Content ---- #}
+  <div class="bento-main">
+    {# Header & Quick Actions #}
+    <header class="bento-topbar">
+      <div class="bento-greeting">
+        <h1>Teacher dashboard</h1>
+        <p>Real-time assessment overview, live rooms &amp; student performance</p>
+      </div>
 
-{# ---- Students who need attention ---- #}
-{% if students_needing_attention %}
-  <section class="card" style="border-left: 4px solid #dc2626;">
-    <h2 style="margin-top: 0;">⚠ Students who need attention</h2>
-    <p class="muted" style="font-size: 0.9rem;">
-      Below the passing score on their most recent attempt. Consider reaching out or assigning a retake.
-    </p>
-    <table class="table">
-      <thead>
-        <tr><th>Student</th><th>Score</th><th>Quiz</th><th>When</th><th></th></tr>
-      </thead>
-      <tbody>
-        {% for s in students_needing_attention %}
-          <tr>
-            <td><strong>{{ s.student.reg_number|default:s.student.username }}</strong></td>
-            <td style="color: #dc2626; font-weight: 600;">{{ s.score_pct }}%</td>
-            <td>{{ s.quiz.title }}</td>
-            <td>{{ s.attempt.finished_at|timesince }} ago</td>
-            <td><a href="{% url 'reports:result' s.attempt.id %}">View attempt</a></td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </section>
-{% endif %}
+      <div class="bento-actions">
+        <a class="bento-btn bento-btn--primary" href="{% url 'quizzes:create' %}">+ New quiz</a>
+        <a class="bento-btn" href="{% url 'admin:classrooms_classroom_add' %}">New classroom</a>
+        <a class="bento-btn" href="{% url 'quizzes:bank_list' %}">Question bank</a>
+        <a class="bento-btn" href="{% url 'audit:list' %}">Audit log</a>
+      </div>
+    </header>
 
-{# ---- Live quizzes ---- #}
-{% if live_quizzes %}
-  <section class="card" style="margin-top: 1.5rem;">
-    <h2 style="margin-top: 0;">Live now</h2>
-    <ul style="list-style: none; padding: 0; margin: 0;">
-      {% for q in live_quizzes %}
-        <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--color-border); display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
-          <div>
-            <strong>{{ q.title }}</strong>
-            <div class="muted" style="font-size: 0.8rem;">
-              Closes {{ q.availability_end|date:"M j, H:i" }}
-              {% if q.quiz_started_at %}· Started {{ q.quiz_started_at|timesince }} ago{% else %}· Not yet started{% endif %}
+    {# ---- Top Bento Grid (Mirrors First Screen in Video) ---- #}
+    <div class="bento-hero-grid">
+      {# Left Card: Horizontal Capsule Bars for the 4 Core Metrics #}
+      <div class="bento-card">
+        <div class="bento-card-header">
+          <h2 class="bento-card-title">Assessment pulse</h2>
+          <span class="bento-card-sub">Live metrics</span>
+        </div>
+
+        <div class="capsule-list">
+          {# 1. Live Quizzes #}
+          <div class="capsule-row">
+            <span class="capsule-label">Live quizzes</span>
+            <span class="capsule-value count-up" data-target="{{ live_quiz_count|default:0 }}">{{ live_quiz_count }}</span>
+            <div class="capsule-track">
+              <div class="capsule-fill" data-fill="{% if live_quiz_count > 0 %}{{ live_quiz_count }}0{% else %}14{% endif %}">
+                <div class="capsule-knob"></div>
+              </div>
             </div>
           </div>
-          <div style="display: flex; gap: 0.5rem;">
-            <a class="btn" href="{% url 'quizzes:waiting_room_admin' q.id %}">Room</a>
-            <a class="btn" href="{% url 'reports:quiz_results' q.id %}">Results</a>
-            <a href="{% url 'reports:quiz_violations' q.id %}">Integrity</a>
-            <a class="btn" href="{% url 'quizzes:analytics' q.id %}">Analytics</a>
-          </div>
-        </li>
-      {% endfor %}
-    </ul>
-  </section>
-{% endif %}
 
-{# ---- Upcoming ---- #}
-{% if upcoming_quizzes %}
-  <section class="card" style="margin-top: 1.5rem;">
-    <h2 style="margin-top: 0;">Opening soon <span class="muted" style="font-size: 0.85rem;">(next 24 hours)</span></h2>
-    <ul style="list-style: none; padding: 0; margin: 0;">
-      {% for q in upcoming_quizzes %}
-        <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--color-border); display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
-          <div>
-            <strong>{{ q.title }}</strong>
-            <div class="muted" style="font-size: 0.8rem;">Opens {{ q.availability_start|date:"M j, H:i" }}</div>
+          {# 2. Attempts Today #}
+          <div class="capsule-row">
+            <span class="capsule-label">Attempts today</span>
+            <span class="capsule-value count-up" data-target="{{ attempts_today|default:0 }}">{{ attempts_today }}</span>
+            <div class="capsule-track">
+              <div class="capsule-fill capsule-fill--light" data-fill="{% if attempts_today > 0 %}{{ attempts_today }}{% else %}14{% endif %}">
+                <div class="capsule-knob"></div>
+              </div>
+            </div>
           </div>
-          <a class="btn" href="{% url 'quizzes:edit' q.id %}">Edit</a>
-        </li>
-      {% endfor %}
-    </ul>
-  </section>
-{% endif %}
 
-{# ---- All quizzes ---- #}
-<section class="card" style="margin-top: 1.5rem;">
-  <h2 style="margin-top: 0;">Your quizzes</h2>
-  {% if quizzes %}
-    <table class="table">
-      <thead>
-        <tr><th>Title</th><th>Status</th><th>Started</th><th>Attempts</th><th>Avg</th><th></th></tr>
-      </thead>
-      <tbody>
-        {% for q in quizzes %}
-          <tr>
-            <td><strong>{{ q.title }}</strong></td>
-            <td>
-              <span class="tag {% if q.status == 'published' %}ok{% else %}bad{% endif %}">
-                {{ q.get_status_display }}
-              </span>
-            </td>
-            <td>{% if q.quiz_started_at %}{{ q.quiz_started_at|date:"H:i" }}{% else %}—{% endif %}</td>
-            <td><a href="{% url 'reports:quiz_results' q.id %}">{{ q.attempt_count }}</a></td>
-            <td>{{ q.avg_score|floatformat:1|default:"—" }}</td>
-            <td>
-              <a href="{% url 'quizzes:edit' q.id %}">Edit</a> ·
-              <a href="{% url 'quizzes:waiting_room_admin' q.id %}">Room</a> ·
-              <a href="{% url 'quizzes:analytics' q.id %}">Analytics</a>
-            </td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  {% else %}
-    {% url 'quizzes:create' as create_url %}
-    {% include "includes/empty_state.html" with icon="quiz" title="No quizzes yet" message="Create your first quiz to assign it to your students." cta_label="Create a quiz" cta_url=create_url %}
-  {% endif %}
-</section>
-{% endblock %} 
+          {# 3. Average Score #}
+          <div class="capsule-row">
+            <span class="capsule-label">Average score</span>
+            <span class="capsule-value">
+              {% if average_pct %}{{ average_pct }}%{% else %}—{% endif %}
+            </span>
+            <div class="capsule-track">
+              <div class="capsule-fill" data-fill="{% if average_pct %}{{ average_pct }}{% else %}14{% endif %}">
+                <div class="capsule-knob"></div>
+              </div>
+            </div>
+          </div>
+
+          {# 4. Below Passing #}
+          <div class="capsule-row">
+            <span class="capsule-label">Below passing</span>
+            <span class="capsule-value {% if below_passing_count > 0 %}capsule-value--warn{% endif %}">
+              {% if below_passing_count %}⚠ {{ below_passing_count }}{% else %}0{% endif %}
+            </span>
+            <div class="capsule-track">
+              <div class="capsule-fill {% if below_passing_count > 0 %}capsule-fill--danger{% else %}capsule-fill--light{% endif %}"
+                   data-fill="{% if below_passing_count > 0 %}{{ below_passing_count }}5{% else %}14{% endif %}">
+                <div class="capsule-knob"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {# Right Stack: Amber Highlight Card + Donut Chart Card #}
+      <div class="bento-right-stack">
+        <div class="bento-amber-card">
+          <div class="amber-top">
+            <span>Class average score</span>
+            <span>Today</span>
+          </div>
+          <div class="amber-big-num">
+            {% if average_pct %}{{ average_pct }}%{% else %}—{% endif %}
+          </div>
+          <div class="amber-meta">
+            <span class="amber-chip">{{ attempts_today }} attempts today</span>
+            <span class="amber-chip">{{ live_quiz_count }} live now</span>
+          </div>
+        </div>
+
+        <div class="bento-card">
+          <div class="bento-card-header" style="margin-bottom: 0.75rem;">
+            <h2 class="bento-card-title">Pass vs. attention</h2>
+            <span class="bento-card-sub">Status split</span>
+          </div>
+          <div class="donut-wrap">
+            <div class="donut-svg-box">
+              <svg width="96" height="96" viewBox="0 0 96 96">
+                <circle cx="48" cy="48" r="38" fill="none" stroke="#242429" stroke-width="10" />
+                <circle id="avgDonutArc" cx="48" cy="48" r="38" fill="none" stroke="#f59e0b" stroke-width="10"
+                        stroke-linecap="round"
+                        stroke-dasharray="238.76"
+                        stroke-dashoffset="238.76"
+                        transform="rotate(-90 48 48)"
+                        data-pct="{% if average_pct %}{{ average_pct }}{% else %}0{% endif %}" />
+              </svg>
+              <div class="donut-center-text">
+                {% if average_pct %}{{ average_pct }}%{% else %}—{% endif %}
+                <span>avg</span>
+              </div>
+            </div>
+            <div class="donut-legend">
+              <div class="legend-item">
+                <span class="legend-dot" style="background: var(--db-amber);"></span>
+                <span>Avg score: <strong style="color: var(--db-text);">{% if average_pct %}{{ average_pct }}%{% else %}—{% endif %}</strong></span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-dot" style="background: var(--db-danger);"></span>
+                <span>Below passing: <strong style="color: var(--db-text);">{% if below_passing_count %}{{ below_passing_count }}{% else %}0{% endif %}</strong></span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-dot" style="background: var(--db-success);"></span>
+                <span>Live quizzes: <strong style="color: var(--db-text);">{{ live_quiz_count }}</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# ---- Segmented Filter Bar with Liquid Pill ---- #}
+    <div class="segmented-bar" id="filterBar">
+      <div class="segmented-pill" id="filterPill"></div>
+      <button type="button" class="segmented-tab is-active" data-filter="all">All sections</button>
+      {% if live_quizzes %}
+        <button type="button" class="segmented-tab" data-filter="live">Live now ({{ live_quiz_count }})</button>
+      {% endif %}
+      {% if students_needing_attention %}
+        <button type="button" class="segmented-tab" data-filter="attention">Needs attention ({{ below_passing_count }})</button>
+      {% endif %}
+      <button type="button" class="segmented-tab" data-filter="quizzes">Your quizzes</button>
+    </div>
+
+    {# ---- Dynamic Dashboard Sections (All Original Django Logic Preserved) ---- #}
+    <div class="bento-stack">
+
+      {# ---- Students who need attention ---- #}
+      {% if students_needing_attention %}
+        <section class="bento-card bento-card--alert filter-section" data-section="attention">
+          <div class="bento-card-header">
+            <div>
+              <h2 class="bento-card-title" style="color: #fca5a5;">⚠ Students who need attention</h2>
+              <p style="margin: 0.25rem 0 0; font-size: 0.82rem; color: var(--db-muted);">
+                Below the passing score on their most recent attempt. Consider reaching out or assigning a retake.
+              </p>
+            </div>
+          </div>
+          <div style="overflow-x: auto;">
+            <table class="bento-table">
+              <thead>
+                <tr><th>Student</th><th>Score</th><th>Quiz</th><th>When</th><th></th></tr>
+              </thead>
+              <tbody>
+                {% for s in students_needing_attention %}
+                  <tr>
+                    <td><strong>{{ s.student.reg_number|default:s.student.username }}</strong></td>
+                    <td style="color: var(--db-danger); font-weight: 600;">{{ s.score_pct }}%</td>
+                    <td>{{ s.quiz.title }}</td>
+                    <td style="color: var(--db-muted);">{{ s.attempt.finished_at|timesince }} ago</td>
+                    <td style="text-align: right;"><a class="bento-link" href="{% url 'reports:result' s.attempt.id %}">View attempt →</a></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endif %}
+
+      {# ---- Live quizzes ---- #}
+      {% if live_quizzes %}
+        <section class="bento-card filter-section" data-section="live">
+          <div class="bento-card-header">
+            <h2 class="bento-card-title"><span class="live-pulse"></span>Live now</h2>
+            <span class="bento-card-sub">{{ live_quiz_count }} active</span>
+          </div>
+          <ul class="live-list">
+            {% for q in live_quizzes %}
+              <li class="live-list-item">
+                <div>
+                  <strong style="font-size: 0.95rem;">{{ q.title }}</strong>
+                  <div style="font-size: 0.8rem; color: var(--db-muted); margin-top: 0.2rem;">
+                    Closes {{ q.availability_end|date:"M j, H:i" }}
+                    {% if q.quiz_started_at %}· Started {{ q.quiz_started_at|timesince }} ago{% else %}· Not yet started{% endif %}
+                  </div>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 0.45rem;">
+                  <a class="bento-btn bento-btn--sm" href="{% url 'quizzes:waiting_room_admin' q.id %}">Room</a>
+                  <a class="bento-btn bento-btn--sm" href="{% url 'reports:quiz_results' q.id %}">Results</a>
+                  <a class="bento-btn bento-btn--sm" href="{% url 'reports:quiz_violations' q.id %}">Integrity</a>
+                  <a class="bento-btn bento-btn--sm bento-btn--primary" href="{% url 'quizzes:analytics' q.id %}">Analytics</a>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {# ---- Upcoming ---- #}
+      {% if upcoming_quizzes %}
+        <section class="bento-card filter-section" data-section="upcoming">
+          <div class="bento-card-header">
+            <h2 class="bento-card-title">Opening soon <span style="font-weight: 400; font-size: 0.8rem; color: var(--db-muted);">(next 24 hours)</span></h2>
+          </div>
+          <ul class="live-list">
+            {% for q in upcoming_quizzes %}
+              <li class="live-list-item">
+                <div>
+                  <strong>{{ q.title }}</strong>
+                  <div style="font-size: 0.8rem; color: var(--db-muted); margin-top: 0.2rem;">Opens {{ q.availability_start|date:"M j, H:i" }}</div>
+                </div>
+                <a class="bento-btn bento-btn--sm" href="{% url 'quizzes:edit' q.id %}">Edit</a>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {# ---- All quizzes ---- #}
+      <section class="bento-card filter-section" data-section="quizzes">
+        <div class="bento-card-header">
+          <h2 class="bento-card-title">Your quizzes</h2>
+          <span class="bento-card-sub">Total: {{ quizzes|length }}</span>
+        </div>
+        {% if quizzes %}
+          <div style="overflow-x: auto;">
+            <table class="bento-table">
+              <thead>
+                <tr><th>Title</th><th>Status</th><th>Started</th><th>Attempts</th><th>Avg</th><th style="text-align: right;">Actions</th></tr>
+              </thead>
+              <tbody>
+                {% for q in quizzes %}
+                  <tr>
+                    <td><strong>{{ q.title }}</strong></td>
+                    <td>
+                      <span class="bento-status-pill {% if q.status == 'published' %}bento-status-pill--ok{% else %}bento-status-pill--bad{% endif %}">
+                        {{ q.get_status_display }}
+                      </span>
+                    </td>
+                    <td style="color: var(--db-muted);">{% if q.quiz_started_at %}{{ q.quiz_started_at|date:"H:i" }}{% else %}—{% endif %}</td>
+                    <td><a class="bento-link" href="{% url 'reports:quiz_results' q.id %}">{{ q.attempt_count }}</a></td>
+                    <td>{{ q.avg_score|floatformat:1|default:"—" }}</td>
+                    <td style="text-align: right; white-space: nowrap;">
+                      <a class="bento-link" href="{% url 'quizzes:edit' q.id %}">Edit</a> ·
+                      <a class="bento-link" href="{% url 'quizzes:waiting_room_admin' q.id %}">Room</a> ·
+                      <a class="bento-link" href="{% url 'quizzes:analytics' q.id %}">Analytics</a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          {% url 'quizzes:create' as create_url %}
+          {% include "includes/empty_state.html" with icon="quiz" title="No quizzes yet" message="Create your first quiz to assign it to your students." cta_label="Create a quiz" cta_url=create_url %}
+        {% endif %}
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    // 1. Exact liquid slidePill motion from the video (src/motion.ts)
+    function slidePill(pill, target, immediate = false) {
+      if (!pill || !target) return;
+      const box = pill.parentElement;
+      const bw = box.offsetWidth || 1;
+      const bh = box.offsetHeight || 1;
+      const l = target.offsetLeft;
+      const t = target.offsetTop;
+      const r = l + target.offsetWidth;
+      const b = t + target.offsetHeight;
+
+      const sx = target.offsetWidth / bw;
+      const sy = target.offsetHeight / bh;
+
+      if (immediate || typeof gsap === "undefined") {
+        pill.style.width = target.offsetWidth + "px";
+        pill.style.height = target.offsetHeight + "px";
+        pill.style.transform = `translate(${l}px, ${t}px)`;
+        return;
+      }
+
+      gsap.killTweensOf(pill);
+      gsap.to(pill, {
+        x: l,
+        y: t,
+        width: target.offsetWidth,
+        height: target.offsetHeight,
+        duration: 0.36,
+        ease: "power2.inOut"
+      });
+      gsap.fromTo(
+        pill,
+        { scaleX: 1.04, scaleY: 0.96 },
+        { scaleX: 1, scaleY: 1, duration: 0.55, ease: "elastic.out(1, 0.65)" }
+      );
+    }
+
+    // Initialize pills on active items
+    const sidebarPill = document.getElementById("sidebarPill");
+    const activeSidebarItem = document.querySelector("#sidebarNav .bento-nav-item.is-active");
+    slidePill(sidebarPill, activeSidebarItem, true);
+
+    const filterPill = document.getElementById("filterPill");
+    const activeFilterTab = document.querySelector("#filterBar .segmented-tab.is-active");
+    slidePill(filterPill, activeFilterTab, true);
+
+    // Filter switching logic
+    function applyFilter(filterKey) {
+      document.querySelectorAll(".filter-section").forEach((sec) => {
+        if (filterKey === "all" || sec.dataset.section === filterKey) {
+          sec.style.display = "";
+          if (typeof gsap !== "undefined") {
+            gsap.fromTo(sec, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" });
+          }
+        } else {
+          sec.style.display = "none";
+        }
+      });
+
+      // Sync active states on both sidebar and segmented filter bar
+      document.querySelectorAll("#sidebarNav .bento-nav-item[data-filter]").forEach((btn) => {
+        const match = btn.dataset.filter === filterKey;
+        btn.classList.toggle("is-active", match);
+        if (match) slidePill(sidebarPill, btn);
+      });
+
+      document.querySelectorAll("#filterBar .segmented-tab").forEach((tab) => {
+        const match = tab.dataset.filter === filterKey;
+        tab.classList.toggle("is-active", match);
+        if (match) slidePill(filterPill, tab);
+      });
+    }
+
+    document.querySelectorAll("[data-filter]").forEach((el) => {
+      el.addEventListener("click", () => applyFilter(el.dataset.filter));
+    });
+
+    window.addEventListener("resize", () => {
+      slidePill(sidebarPill, document.querySelector("#sidebarNav .bento-nav-item.is-active"), true);
+      slidePill(filterPill, document.querySelector("#filterBar .segmented-tab.is-active"), true);
+    });
+
+    // 2. Animate horizontal capsule bars on load
+    requestAnimationFrame(() => {
+      document.querySelectorAll(".capsule-fill").forEach((bar) => {
+        const raw = parseFloat(bar.dataset.fill) || 14;
+        const clamped = Math.max(14, Math.min(100, raw));
+        bar.style.width = clamped + "%";
+      });
+    });
+
+    // 3. Animate SVG Donut Ring
+    const arc = document.getElementById("avgDonutArc");
+    if (arc) {
+      const pct = Math.max(0, Math.min(100, parseFloat(arc.dataset.pct) || 0));
+      const circumference = 238.76;
+      const offset = circumference - (pct / 100) * circumference;
+      if (typeof gsap !== "undefined") {
+        gsap.to(arc, { strokeDashoffset: offset, duration: 1.1, ease: "power3.out" });
+      } else {
+        arc.style.strokeDashoffset = offset;
+      }
+    }
+  });
+</script>
+{% endblock %}
