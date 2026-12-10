@@ -3,23 +3,44 @@
   const form = document.getElementById('answer-form');
   if (!el || !form) return;
 
-  let remaining = parseInt(el.dataset.remaining, 10);
-  if (!Number.isFinite(remaining)) return;
+  const deadlineStr = el.dataset.deadline;
+  if (!deadlineStr) return;
 
-  function render(s) {
-    el.innerHTML = 'Time left: <strong>' + s + 's</strong>';
-    if (s <= 10) el.classList.add('warn'); else el.classList.remove('warn');
-  }
-  function tick() {
-    remaining -= 1;
+  // Convert the server's ISO timestamp to a JS Date object
+  const deadline = new Date(deadlineStr).getTime();
+  let submitted = false;
+
+  function render() {
+    const now = new Date().getTime();
+    let remaining = Math.floor((deadline - now) / 1000);
+    
+    // Safety check: never show negative numbers
     if (remaining < 0) remaining = 0;
-    render(remaining);
-    if (remaining <= 0) {
-      clearInterval(h);
-      // Auto-submit whatever is checked (or nothing). Server enforces deadline.
+
+    el.innerHTML = 'Time left: <strong>' + remaining + 's</strong>';
+    
+    if (remaining <= 10) {
+      el.classList.add('warn');
+    } else {
+      el.classList.remove('warn');
+    }
+
+    // If time is up and we haven't submitted yet
+    if (remaining <= 0 && !submitted) {
+      submitted = true;
+      clearInterval(handle);
+      
+      // Auto-submit whatever is currently selected on the page
       form.submit();
     }
   }
-  render(remaining);
-  const h = setInterval(tick, 1000);
+
+  // Render immediately, then update every 1 second
+  render();
+  const handle = setInterval(render, 1000);
+
+  // Also submit when the form is manually submitted, to stop the timer
+  form.addEventListener('submit', () => {
+    submitted = true;
+  });
 })();

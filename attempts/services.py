@@ -10,6 +10,7 @@ from .models import Attempt, AttemptQuestion, Answer, ResultSnapshot
 from quizzes.models import Quiz, Choice, Assignment
 from audit.services import log as audit_log
 from audit.models import AuditAction
+from datetime import timedelta
 
 
 def quizzes_visible_to_student(student):
@@ -131,7 +132,8 @@ def submit_answer(student, attempt_id, attempt_question_id, choice_id):
         start_current_question(aq, attempt.quiz)
 
         now = timezone.now()
-        late = aq.deadline is not None and now > aq.deadline
+        GRACE_PERIOD = timedelta(seconds=10)
+        late = aq.deadline is not None and now > (aq.deadline + GRACE_PERIOD)
         choice = None
         if choice_id and not late:
             choice = Choice.objects.get(id=choice_id, question=aq.question)

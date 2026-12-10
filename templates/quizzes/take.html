@@ -12,7 +12,7 @@
   <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ answered }}">
     <span style="width:{% widthratio answered total 100 %}%"></span>
   </div>
-  <p class="timer" id="timer" data-remaining="{{ remaining }}" aria-live="polite">Time left: <strong>{{ remaining }}s</strong></p>
+  <p class="timer" id="timer" data-deadline="{{ aq.deadline|date:'c' }}" aria-live="polite">Time left: <strong>--s</strong></p>
 </section>
 
 <section class="card" aria-labelledby="question-text">
