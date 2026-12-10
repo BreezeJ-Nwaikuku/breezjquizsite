@@ -1,120 +1,737 @@
 {% extends "base.html" %}
 {% block title %}My dashboard{% endblock %}
 {% block content %}
-<h1>My dashboard</h1>
 
-{# ---- Stat tiles ---- #}
-<div class="stat-strip">
-  <div class="stat-tile">
-    <div class="stat-tile__value">{{ available_count }}</div>
-    <div class="stat-tile__label">available</div>
-  </div>
-  <div class="stat-tile">
-    <div class="stat-tile__value">{{ completed_count }}</div>
-    <div class="stat-tile__label">completed</div>
-  </div>
-  <div class="stat-tile">
-    <div class="stat-tile__value">
-      {% if average_score_pct %}{{ average_score_pct }}%{% else %}—{% endif %}
-    </div>
-    <div class="stat-tile__label">average</div>
-  </div>
-  <div class="stat-tile {% if overdue_count > 0 %}stat-tile--warn{% endif %}">
-    <div class="stat-tile__value">
-      {% if overdue_count %}⚠ {{ overdue_count }}{% else %}0{% endif %}
-    </div>
-    <div class="stat-tile__label">closing soon</div>
-  </div>
-</div>
+<!-- GSAP for the sliding pill tab animation -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 
-{# ---- Continue in progress ---- #}
-{% if in_progress %}
-  <section class="card" style="border-left: 4px solid #2563eb; margin-top: 1.5rem;">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+<style>
+  .md-shell {
+    --md-bg: #0b0d11;
+    --md-panel: #13161d;
+    --md-panel-2: #191d27;
+    --md-border: rgba(255, 255, 255, 0.08);
+    --md-text: #f3f4f6;
+    --md-muted: #8b93a7;
+    --md-accent: #6366f1;
+    --md-teal: #2dd4bf;
+    --md-amber: #f59e0b;
+    --md-rose: #fb7185;
+    --md-blue: #38bdf8;
+
+    background: radial-gradient(circle at top right, #171c28 0%, var(--md-bg) 55%);
+    color: var(--md-text);
+    border-radius: 20px;
+    padding: 1.75rem;
+    border: 1px solid var(--md-border);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    font-family: inherit;
+  }
+
+  .md-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .md-title-group h1 {
+    margin: 0;
+    font-size: 1.65rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--md-text);
+  }
+
+  .md-subtitle {
+    margin: 0.2rem 0 0;
+    font-size: 0.85rem;
+    color: var(--md-muted);
+  }
+
+  /* Sliding Pill Navigation (from video motion.ts) */
+  .md-pill-nav {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    background: var(--md-panel);
+    border: 1px solid var(--md-border);
+    border-radius: 999px;
+    padding: 4px;
+    gap: 2px;
+  }
+
+  .md-pill-indicator {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    height: calc(100% - 8px);
+    background: linear-gradient(135deg, #272d3d, #1f2432);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    pointer-events: none;
+    z-index: 0;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  }
+
+  .md-pill-btn {
+    position: relative;
+    z-index: 1;
+    background: transparent;
+    border: none;
+    color: var(--md-muted);
+    font-size: 0.82rem;
+    font-weight: 500;
+    padding: 0.48rem 1rem;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: color 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .md-pill-btn.is-active,
+  .md-pill-btn:hover {
+    color: #ffffff;
+  }
+
+  .md-badge {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--md-text);
+    font-size: 0.72rem;
+    padding: 1px 7px;
+    border-radius: 999px;
+  }
+
+  /* Top Bento Grid matching the first dashboard screen */
+  .md-bento-top {
+    display: grid;
+    grid-template-columns: 1.35fr 0.85fr 1fr;
+    gap: 1.15rem;
+    margin-bottom: 1.5rem;
+  }
+
+  @media (max-width: 960px) {
+    .md-bento-top {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .md-card {
+    background: var(--md-panel);
+    border: 1px solid var(--md-border);
+    border-radius: 16px;
+    padding: 1.25rem 1.35rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .md-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+  }
+
+  .md-card-title {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--md-text);
+    letter-spacing: -0.01em;
+  }
+
+  /* Horizontal Workload Bars (Left Card in Video) */
+  .md-bar-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .md-bar-row {
+    display: grid;
+    grid-template-columns: 95px 1fr 48px;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.82rem;
+  }
+
+  .md-bar-label {
+    color: var(--md-muted);
+    text-transform: capitalize;
+  }
+
+  .md-bar-track {
+    height: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .md-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .md-bar-val {
+    text-align: right;
+    font-weight: 600;
+    color: var(--md-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Highlight Stat Card (Center Card in Video) */
+  .md-highlight-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: linear-gradient(160deg, #171c28 0%, #12151d 100%);
+  }
+
+  .md-big-metric {
+    font-size: 2.35rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: #ffffff;
+    margin: 0.35rem 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .md-chip-row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .md-chip {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 8px;
+    background: rgba(45, 212, 191, 0.12);
+    color: var(--md-teal);
+    border: 1px solid rgba(45, 212, 191, 0.25);
+  }
+
+  .md-chip--warn {
+    background: rgba(251, 113, 133, 0.14);
+    color: var(--md-rose);
+    border-color: rgba(251, 113, 133, 0.28);
+  }
+
+  /* Donut Chart Card (Right Card in Video) */
+  .md-donut-wrap {
+    display: flex;
+    align-items: center;
+    gap: 1.15rem;
+  }
+
+  .md-donut {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    position: relative;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  .md-donut::after {
+    content: "";
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: var(--md-panel);
+  }
+
+  .md-donut-center {
+    position: absolute;
+    z-index: 2;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--md-text);
+  }
+
+  .md-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    font-size: 0.78rem;
+    color: var(--md-muted);
+    width: 100%;
+  }
+
+  .md-legend-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .md-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 6px;
+  }
+
+  /* Continue in Progress Banner */
+  .md-resume-banner {
+    background: linear-gradient(90deg, rgba(56, 189, 248, 0.12), rgba(99, 102, 241, 0.08));
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    border-left: 4px solid #38bdf8;
+    border-radius: 14px;
+    padding: 1.1rem 1.35rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  /* Quiz Grid & Tiles */
+  .md-quiz-grid {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1rem;
+  }
+
+  .md-quiz-tile {
+    background: var(--md-panel-2);
+    border: 1px solid var(--md-border);
+    border-radius: 14px;
+    padding: 1.15rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+
+  .md-quiz-tile:hover {
+    transform: translateY(-2px);
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .md-quiz-tile h3 {
+    margin: 0 0 0.4rem;
+    font-size: 1rem;
+    color: #ffffff;
+  }
+
+  .md-muted {
+    color: var(--md-muted);
+  }
+
+  /* Buttons */
+  .md-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.5rem 0.95rem;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    text-decoration: none;
+    background: rgba(255, 255, 255, 0.07);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    transition: background 0.2s ease, transform 0.15s ease;
+  }
+
+  .md-btn:hover {
+    background: rgba(255, 255, 255, 0.13);
+  }
+
+  .md-btn.primary {
+    background: linear-gradient(135deg, #3b82f6, #6366f1);
+    border-color: transparent;
+    color: #ffffff;
+    box-shadow: 0 6px 18px rgba(99, 102, 241, 0.35);
+  }
+
+  .md-btn.primary:hover {
+    filter: brightness(1.08);
+  }
+
+  /* Upcoming List */
+  .md-upcoming-row {
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--md-border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .md-upcoming-row:last-child {
+    border-bottom: none;
+  }
+
+  /* Past Attempts Table */
+  .md-table-wrap {
+    overflow-x: auto;
+  }
+
+  .md-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+
+  .md-table th {
+    text-align: left;
+    color: var(--md-muted);
+    font-weight: 500;
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid var(--md-border);
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .md-table td {
+    padding: 0.75rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    color: var(--md-text);
+  }
+
+  .md-table tr:hover td {
+    background: rgba(255, 255, 255, 0.025);
+  }
+
+  .md-table a {
+    color: #38bdf8;
+    text-decoration: none;
+    font-weight: 500;
+  }
+
+  .md-view-section {
+    margin-top: 1.25rem;
+  }
+
+  .md-view-section.is-hidden {
+    display: none;
+  }
+</style>
+
+<div class="md-shell">
+  {# ---- Top Header + Sliding Pill Tabs ---- #}
+  <div class="md-topbar">
+    <div class="md-title-group">
+      <h1>My dashboard</h1>
+      <p class="md-subtitle">Quiz overview, active assessments, and performance summary</p>
+    </div>
+
+    <nav class="md-pill-nav" id="mdPillNav" aria-label="Dashboard sections">
+      <div class="md-pill-indicator" id="mdPillIndicator"></div>
+      <button type="button" class="md-pill-btn is-active" data-filter="all">Overview</button>
+      <button type="button" class="md-pill-btn" data-filter="available">
+        Available <span class="md-badge">{{ available_count }}</span>
+      </button>
+      <button type="button" class="md-pill-btn" data-filter="history">
+        History <span class="md-badge">{{ completed_count }}</span>
+      </button>
+    </nav>
+  </div>
+
+  {# ---- Top Bento Row (Matches First Screen of Video) ---- #}
+  <div class="md-bento-top">
+    {# 1. Left Card: Horizontal Metric Bars (Stat Strip) #}
+    <div class="md-card">
+      <div class="md-card-header">
+        <h2 class="md-card-title">Activity breakdown</h2>
+        <span class="md-muted" style="font-size: 0.75rem;">Live counts</span>
+      </div>
+      <div class="md-bar-list">
+        <div class="md-bar-row">
+          <span class="md-bar-label">available</span>
+          <div class="md-bar-track">
+            <div class="md-bar-fill" data-count="{{ available_count }}" style="width: 65%; background: #38bdf8;"></div>
+          </div>
+          <span class="md-bar-val">{{ available_count }}</span>
+        </div>
+
+        <div class="md-bar-row">
+          <span class="md-bar-label">completed</span>
+          <div class="md-bar-track">
+            <div class="md-bar-fill" data-count="{{ completed_count }}" style="width: 80%; background: #2dd4bf;"></div>
+          </div>
+          <span class="md-bar-val">{{ completed_count }}</span>
+        </div>
+
+        <div class="md-bar-row">
+          <span class="md-bar-label">average</span>
+          <div class="md-bar-track">
+            <div class="md-bar-fill" style="width: {% if average_score_pct %}{{ average_score_pct }}%{% else %}8%{% endif %}; background: #818cf8;"></div>
+          </div>
+          <span class="md-bar-val">{% if average_score_pct %}{{ average_score_pct }}%{% else %}—{% endif %}</span>
+        </div>
+
+        <div class="md-bar-row">
+          <span class="md-bar-label">closing soon</span>
+          <div class="md-bar-track">
+            <div class="md-bar-fill" data-count="{{ overdue_count }}" style="width: {% if overdue_count > 0 %}45%{% else %}6%{% endif %}; background: {% if overdue_count > 0 %}#fb7185{% else %}#475569{% endif %};"></div>
+          </div>
+          <span class="md-bar-val">{% if overdue_count %}⚠ {{ overdue_count }}{% else %}0{% endif %}</span>
+        </div>
+      </div>
+    </div>
+
+    {# 2. Center Card: Average Score Highlight (Matches £203,036.26 Card) #}
+    <div class="md-card md-highlight-card">
+      <div class="md-card-header" style="margin-bottom: 0;">
+        <h2 class="md-card-title">Average score</h2>
+        <span class="md-muted" style="font-size: 0.75rem;">Overall</span>
+      </div>
+      <div class="md-big-metric">
+        {% if average_score_pct %}{{ average_score_pct }}%{% else %}—{% endif %}
+      </div>
+      <div class="md-chip-row">
+        <span class="md-chip">{{ completed_count }} completed</span>
+        {% if overdue_count > 0 %}
+          <span class="md-chip md-chip--warn">⚠ {{ overdue_count }} closing soon</span>
+        {% else %}
+          <span class="md-chip">0 closing soon</span>
+        {% endif %}
+      </div>
+    </div>
+
+    {# 3. Right Card: Quiz Status Donut Chart #}
+    <div class="md-card">
+      <div class="md-card-header">
+        <h2 class="md-card-title">Quiz status</h2>
+        <span class="md-muted" style="font-size: 0.75rem;">Distribution</span>
+      </div>
+      <div class="md-donut-wrap">
+        <div class="md-donut" id="mdStatusDonut"
+             data-available="{{ available_count|default:0 }}"
+             data-completed="{{ completed_count|default:0 }}"
+             data-overdue="{{ overdue_count|default:0 }}">
+          <span class="md-donut-center" id="mdDonutTotal">0</span>
+        </div>
+        <div class="md-legend">
+          <div class="md-legend-item">
+            <span><i class="md-dot" style="background:#38bdf8;"></i>Available</span>
+            <strong>{{ available_count }}</strong>
+          </div>
+          <div class="md-legend-item">
+            <span><i class="md-dot" style="background:#2dd4bf;"></i>Completed</span>
+            <strong>{{ completed_count }}</strong>
+          </div>
+          <div class="md-legend-item">
+            <span><i class="md-dot" style="background:#fb7185;"></i>Closing soon</span>
+            <strong>{% if overdue_count %}{{ overdue_count }}{% else %}0{% endif %}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ---- Continue in progress ---- #}
+  {% if in_progress %}
+    <section class="md-resume-banner" data-section="available">
       <div>
-        <p style="margin: 0; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: #64748b;">In progress</p>
-        <h2 style="margin: 0.25rem 0 0; font-size: 1.2rem;">{{ in_progress.quiz.title }}</h2>
-        <p class="muted" style="margin: 0.25rem 0 0; font-size: 0.85rem;">
+        <p style="margin: 0; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: #38bdf8; font-weight: 600;">In progress</p>
+        <h2 style="margin: 0.25rem 0 0; font-size: 1.15rem; color: #ffffff;">{{ in_progress.quiz.title }}</h2>
+        <p class="md-muted" style="margin: 0.25rem 0 0; font-size: 0.82rem;">
           Started {{ in_progress.started_at|timesince }} ago
         </p>
       </div>
-      <a class="btn primary" href="{% url 'attempts:take' in_progress.quiz.id %}">Continue →</a>
+      <a class="md-btn primary" href="{% url 'attempts:take' in_progress.quiz.id %}">Continue →</a>
+    </section>
+  {% endif %}
+
+  {# ---- Available now ---- #}
+  <section class="md-card md-view-section" data-section="available">
+    <div class="md-card-header">
+      <h2 class="md-card-title" style="font-size: 1.05rem;">Available now</h2>
+      <span class="md-muted" style="font-size: 0.8rem;">{{ available_count }} ready</span>
     </div>
-  </section>
-{% endif %}
-
-{# ---- Available now ---- #}
-<section class="card" style="margin-top: 1.5rem;">
-  <h2 style="margin-top: 0;">Available now</h2>
-  {% if available %}
-    <ul class="grid">
-      {% for q in available %}
-        <li class="tile">
-          <h3 style="margin-top: 0;">{{ q.title }}</h3>
-          <p class="muted" style="font-size: 0.85rem;">{{ q.instructions|default:""|truncatewords:15 }}</p>
-          <p class="muted" style="font-size: 0.8rem;">
-            {{ q.question_time_seconds }}s/question · {{ q.attempt_limit }} attempt{{ q.attempt_limit|pluralize }}
-            {% if q.availability_end %}· closes {{ q.availability_end|date:"M j, H:i" }}{% endif %}
-          </p>
-          {% if q.quiz_started_at %}
-            <a class="btn primary" href="{% url 'attempts:take' q.id %}">Take quiz →</a>
-          {% else %}
-            <a class="btn" href="{% url 'attempts:waiting_room' q.id %}">Enter waiting room</a>
-          {% endif %}
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    {% include "includes/empty_state.html" with icon="quiz" title="No quizzes available" message="When your teacher publishes a quiz, it will appear here." %}
-  {% endif %}
-</section>
-
-{# ---- Upcoming ---- #}
-{% if upcoming %}
-  <section class="card" style="margin-top: 1.5rem;">
-    <h2 style="margin-top: 0;">Opening soon <span class="muted" style="font-size: 0.85rem;">(next 24 hours)</span></h2>
-    <ul style="list-style: none; padding: 0; margin: 0;">
-      {% for q in upcoming %}
-        <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--color-border); display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
-          <div>
-            <strong>{{ q.title }}</strong>
-            <div class="muted" style="font-size: 0.8rem;">
-              Opens {{ q.availability_start|date:"M j, H:i" }} · {{ q.question_time_seconds }}s/question
+    {% if available %}
+      <ul class="md-quiz-grid">
+        {% for q in available %}
+          <li class="md-quiz-tile">
+            <div>
+              <h3>{{ q.title }}</h3>
+              <p class="md-muted" style="font-size: 0.84rem; margin: 0 0 0.65rem;">{{ q.instructions|default:""|truncatewords:15 }}</p>
+              <p class="md-muted" style="font-size: 0.78rem; margin: 0 0 1rem;">
+                {{ q.question_time_seconds }}s/question · {{ q.attempt_limit }} attempt{{ q.attempt_limit|pluralize }}
+                {% if q.availability_end %}· closes {{ q.availability_end|date:"M j, H:i" }}{% endif %}
+              </p>
             </div>
-          </div>
-          <span class="tag" style="background:#eef2ff;color:#3730a3;padding:2px 8px;border-radius:4px;font-size:0.75rem;">upcoming</span>
-        </li>
-      {% endfor %}
-    </ul>
-  </section>
-{% endif %}
-
-{# ---- Past attempts ---- #}
-<section class="card" style="margin-top: 1.5rem;">
-  <h2 style="margin-top: 0;">Past attempts</h2>
-  {% if past_attempts %}
-    <table class="table">
-      <thead>
-        <tr><th>Quiz</th><th>Score</th><th>%</th><th>Finished</th><th></th></tr>
-      </thead>
-      <tbody>
-        {% for a in past_attempts %}
-          <tr>
-            <td>{{ a.quiz.title }}</td>
-            <td>{{ a.score|default:"—" }} / {{ a.max_score|default:"—" }}</td>
-            <td>
-              {% if a.max_score and a.score is not None %}
-                {% widthratio a.score a.max_score 100 %}%
-              {% else %}—{% endif %}
-            </td>
-            <td>{{ a.finished_at|date:"Y-m-d H:i"|default:"—" }}</td>
-            <td><a href="{% url 'reports:result' a.id %}">View</a></td>
-          </tr>
+            <div>
+              {% if q.quiz_started_at %}
+                <a class="md-btn primary" href="{% url 'attempts:take' q.id %}">Take quiz →</a>
+              {% else %}
+                <a class="md-btn" href="{% url 'attempts:waiting_room' q.id %}">Enter waiting room</a>
+              {% endif %}
+            </div>
+          </li>
         {% endfor %}
-      </tbody>
-    </table>
-  {% else %}
-    {% include "includes/empty_state.html" with icon="attempt" title="No attempts yet" message="Your results will appear here after you take a quiz." %}
+      </ul>
+    {% else %}
+      {% include "includes/empty_state.html" with icon="quiz" title="No quizzes available" message="When your teacher publishes a quiz, it will appear here." %}
+    {% endif %}
+  </section>
+
+  {# ---- Upcoming ---- #}
+  {% if upcoming %}
+    <section class="md-card md-view-section" data-section="available">
+      <div class="md-card-header">
+        <h2 class="md-card-title" style="font-size: 1.05rem;">
+          Opening soon <span class="md-muted" style="font-size: 0.82rem; font-weight: 400;">(next 24 hours)</span>
+        </h2>
+      </div>
+      <ul style="list-style: none; padding: 0; margin: 0;">
+        {% for q in upcoming %}
+          <li class="md-upcoming-row">
+            <div>
+              <strong style="color: #ffffff;">{{ q.title }}</strong>
+              <div class="md-muted" style="font-size: 0.8rem; margin-top: 0.2rem;">
+                Opens {{ q.availability_start|date:"M j, H:i" }} · {{ q.question_time_seconds }}s/question
+              </div>
+            </div>
+            <span style="background: rgba(99, 102, 241, 0.16); color: #a5b4fc; border: 1px solid rgba(99, 102, 241, 0.3); padding: 3px 10px; border-radius: 999px; font-size: 0.75rem;">upcoming</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
   {% endif %}
-</section>
+
+  {# ---- Past attempts ---- #}
+  <section class="md-card md-view-section" data-section="history">
+    <div class="md-card-header">
+      <h2 class="md-card-title" style="font-size: 1.05rem;">Past attempts</h2>
+      <span class="md-muted" style="font-size: 0.8rem;">{{ completed_count }} total</span>
+    </div>
+    {% if past_attempts %}
+      <div class="md-table-wrap">
+        <table class="md-table">
+          <thead>
+            <tr><th>Quiz</th><th>Score</th><th>%</th><th>Finished</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for a in past_attempts %}
+              <tr>
+                <td><strong>{{ a.quiz.title }}</strong></td>
+                <td>{{ a.score|default:"—" }} / {{ a.max_score|default:"—" }}</td>
+                <td>
+                  {% if a.max_score and a.score is not None %}
+                    {% widthratio a.score a.max_score 100 %}%
+                  {% else %}—{% endif %}
+                </td>
+                <td class="md-muted">{{ a.finished_at|date:"Y-m-d H:i"|default:"—" }}</td>
+                <td><a href="{% url 'reports:result' a.id %}">View →</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {% include "includes/empty_state.html" with icon="attempt" title="No attempts yet" message="Your results will appear here after you take a quiz." %}
+    {% endif %}
+  </section>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    // 1. GSAP Sliding Pill logic modeled on src/motion.ts from the video
+    const nav = document.getElementById("mdPillNav");
+    const pill = document.getElementById("mdPillIndicator");
+    const buttons = nav ? Array.from(nav.querySelectorAll(".md-pill-btn")) : [];
+    const sections = Array.from(document.querySelectorAll("[data-section]"));
+
+    function slidePill(pillEl, targetEl, instant) {
+      if (!pillEl || !targetEl || !pillEl.parentElement) return;
+      const box = pillEl.parentElement;
+      const x = targetEl.offsetLeft - 4;
+      const y = targetEl.offsetTop - 4;
+      const w = targetEl.offsetWidth;
+      const h = targetEl.offsetHeight;
+
+      if (instant || typeof gsap === "undefined") {
+        pillEl.style.transform = `translate(${x}px, ${y}px)`;
+        pillEl.style.width = `${w}px`;
+        pillEl.style.height = `${h}px`;
+        return;
+      }
+
+      gsap.to(pillEl, {
+        x: x,
+        y: y,
+        width: w,
+        height: h,
+        duration: 0.36,
+        ease: "power2.inOut"
+      });
+    }
+
+    const activeBtn = nav.querySelector(".md-pill-btn.is-active");
+    if (activeBtn) {
+      slidePill(pill, activeBtn, true);
+      window.addEventListener("resize", () => {
+        const current = nav.querySelector(".md-pill-btn.is-active");
+        if (current) slidePill(pill, current, true);
+      });
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        buttons.forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        slidePill(pill, btn, false);
+
+        const filter = btn.getAttribute("data-filter");
+        sections.forEach((sec) => {
+          const match = filter === "all" || sec.getAttribute("data-section") === filter;
+          sec.classList.toggle("is-hidden", !match);
+          if (match && typeof gsap !== "undefined") {
+            gsap.fromTo(sec, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" });
+          }
+        });
+      });
+    });
+
+    // 2. Dynamic Donut Chart & Proportional Bar Widths from Django Context Counts
+    const donut = document.getElementById("mdStatusDonut");
+    const donutTotalEl = document.getElementById("mdDonutTotal");
+    if (donut) {
+      const avail = parseInt(donut.dataset.available || "0", 10);
+      const comp = parseInt(donut.dataset.completed || "0", 10);
+      const over = parseInt(donut.dataset.overdue || "0", 10);
+      const total = avail + comp + over;
+
+      if (donutTotalEl) donutTotalEl.textContent = total;
+
+      if (total > 0) {
+        const p1 = (avail / total) * 100;
+        const p2 = p1 + (comp / total) * 100;
+        donut.style.background = `conic-gradient(
+          #38bdf8 0% ${p1}%,
+          #2dd4bf ${p1}% ${p2}%,
+          #fb7185 ${p2}% 100%
+        )`;
+
+        // Scale count bars proportionally to the largest metric
+        const maxCount = Math.max(avail, comp, over, 1);
+        document.querySelectorAll(".md-bar-fill[data-count]").forEach((bar) => {
+          const val = parseInt(bar.dataset.count || "0", 10);
+          const pct = val > 0 ? Math.max(12, Math.round((val / maxCount) * 100)) : 5;
+          bar.style.width = pct + "%";
+        });
+      } else {
+        donut.style.background = "rgba(255, 255, 255, 0.08)";
+      }
+    }
+  });
+</script>
+
 {% endblock %}
